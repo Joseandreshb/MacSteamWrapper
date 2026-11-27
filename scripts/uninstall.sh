@@ -45,6 +45,27 @@ done < <(
   done | sort -u
 )
 
+# The downloaded copy of MacSteamWrapper: the folder this script runs from
+# (when it's a download, not the installed copy), plus MacSteamWrapper
+# folders and zips in ~/Downloads. A folder is only matched if it holds
+# MacSteamWrapper's own files and isn't a Git checkout, so a developer's
+# working copy is never deleted.
+is_download_copy() {
+  case "$(basename "$1")" in MacSteamWrapper*) ;; *) return 1 ;; esac
+  [ -f "$1/install.sh" ] && [ -f "$1/lib/common.sh" ] && [ -f "$1/scripts/uninstall.sh" ] && [ ! -e "$1/.git" ]
+}
+downloads=()
+if [ "$MSW_ROOT" != "$INSTALL_BIN" ] && is_download_copy "$MSW_ROOT"; then
+  downloads+=( "$MSW_ROOT" )
+fi
+for d in "$HOME/Downloads"/MacSteamWrapper*; do
+  [ -e "$d" ] || continue
+  [ "$d" = "$MSW_ROOT" ] && continue
+  if [ -d "$d" ] && is_download_copy "$d"; then downloads+=( "$d" ); fi
+  case "$d" in *.zip) [ -f "$d" ] && downloads+=( "$d" ) ;; esac
+done
+targets+=( "${downloads[@]+"${downloads[@]}"}" )
+
 if [ ${#targets[@]} -eq 0 ]; then
   ok "MacSteamWrapper isn't installed. Nothing to remove."
   exit 0
@@ -85,12 +106,22 @@ if [ -d "$PREFIX_DIR" ]; then
   [ -d "$srv" ] && rm -rf "$srv"
 fi
 
+# Delete this script's own folder last, after everything else is gone.
 for t in "${targets[@]}"; do
+  [ "$t" = "$MSW_ROOT" ] && continue
   rm -rf "$t" && ok "Deleted $t"
+done
+self_deleted=0
+for t in "${targets[@]}"; do
+  if [ "$t" = "$MSW_ROOT" ]; then
+    cd "$HOME" || true
+    rm -rf "$t" && ok "Deleted $t" && self_deleted=1
+  fi
 done
 
 step "Done. MacSteamWrapper is removed."
-info "Also worth doing yourself:"
-info "- Delete the folder you downloaded (e.g. ~/Downloads/MacSteamWrapper-main)."
-info "- If you put MacSteamWrapper in your Dock, drag its icon out."
+if [ ${#downloads[@]} -eq 0 ] && [ "$self_deleted" -eq 0 ]; then
+  info "If you downloaded MacSteamWrapper somewhere other than Downloads, delete that folder too."
+fi
+info "If you put MacSteamWrapper in your Dock, drag its icon out."
 info "Rosetta 2 stays: it's part of macOS and other apps may use it."
