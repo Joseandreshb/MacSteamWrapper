@@ -33,10 +33,10 @@ ok "MacSteamWrapper: opens Steam"
 
 # "Cancel" stops the script (AppleScript error -128), so nothing is deleted.
 make_app "$UNINSTALL_APP_PATH" "$(cat <<EOF
-display dialog "Remove MacSteamWrapper?" & return & return & "This deletes Steam and every game installed through it. Games with Steam Cloud keep their saves online." buttons {"Cancel", "Remove"} default button "Cancel" cancel button "Cancel" with title "Uninstall MacSteamWrapper" with icon caution
+display dialog "Remove MacSteamWrapper?" & return & return & "This deletes Steam, every game installed through it, and the MacSteamWrapper folder and zip in Downloads. Games with Steam Cloud keep their saves online." buttons {"Cancel", "Remove"} default button "Cancel" cancel button "Cancel" with title "Uninstall MacSteamWrapper" with icon caution
 try
   do shell script "/bin/bash " & quoted form of "$uninstaller" & " --yes"
-  display dialog "MacSteamWrapper was removed." & return & return & "You can also delete the folder you downloaded, and drag its icon out of the Dock if you added it." buttons {"OK"} default button 1 with title "Uninstall MacSteamWrapper"
+  display dialog "MacSteamWrapper was removed." & return & return & "If you added it to the Dock, drag its icon out." buttons {"OK"} default button 1 with title "Uninstall MacSteamWrapper"
 on error errMsg number errNum
   if errNum is not -128 then display dialog "Removal failed:" & return & return & errMsg buttons {"OK"} default button 1 with icon stop
 end try
