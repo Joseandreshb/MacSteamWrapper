@@ -203,7 +203,7 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 - [x] CI run passes end to end (Rosetta, GPTK 3.0-3 with D3DMetal, bottle, Steam installed)
 - [x] First real-Mac test (M1, 8 GB, macOS 27.0.1): Steam crashed at startup on GPTK Wine 7.7
 - [x] Switch to a Sikarugir Wine engine that runs current Steam (11.0_1 failed: child processes exit with code 1; 10.0_6 works)
-- [ ] CI: Steam installs and starts on the Wine 10.0 engine
+- [x] CI: Steam installs, updates itself and opens its "Sign in to Steam" window on the Wine 10.0 engine (2026-11-27)
 - [ ] Real-Mac test: Steam logs in
 - [ ] Risk of Rain 2 solo run to stage 3+
 - [ ] Join and host a multiplayer lobby
