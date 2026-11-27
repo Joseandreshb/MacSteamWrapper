@@ -103,7 +103,8 @@ Compatibility results are only valid for the machine they came from.
 
 | Model | Chip | RAM | macOS | Tester |
 |---|---|---|---|---|
-| GitHub Actions `macos-latest` | M2 Pro (virtual) | 14 GB | 26.7.2 | CI: install passes (2026-11-27), no GPU so no gameplay |
+| GitHub Actions `macos-latest` | M2 Pro (virtual) | 14 GB | 26.7.2 | CI: Wine 11 runtime and bottle install; Steam can't install there (Wine 11 can't start child processes on these VMs) |
+| MacBook Air | M1 | 8 GB | 27.0.1 | Friend's Mac: Steam crashed on GPTK Wine 7.7 (2026-11-27); Wine 11 engine not tested yet |
 
 ---
 
@@ -202,7 +203,7 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 - [x] CI run passes end to end (Rosetta, GPTK 3.0-3 with D3DMetal, bottle, Steam installed)
 - [x] First real-Mac test (M1, 8 GB, macOS 27.0.1): Steam crashed at startup on GPTK Wine 7.7
 - [x] Switch to a Wine 11 engine (Sikarugir) that runs current Steam
-- [ ] CI: Steam starts on Wine 11 without crashing
+- [x] CI: Wine 11 runtime and bottle install (Steam can't be tested on GitHub's virtual Macs)
 - [ ] Real-Mac test: Steam logs in
 - [ ] Risk of Rain 2 solo run to stage 3+
 - [ ] Join and host a multiplayer lobby
