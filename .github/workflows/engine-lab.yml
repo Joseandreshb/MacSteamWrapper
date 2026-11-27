@@ -24,8 +24,9 @@ jobs:
             if grep -q "HELLO-$n" /tmp/$n.out; then echo "RESULT $n: child process OK"; else echo "RESULT $n: FAILED"; tail -4 /tmp/$n.out; fi
           }
           E="$ENGINE_DIR"
-          t none
-          t path "PATH=$E/bin:$PATH"
-          t cxroot "CX_ROOT=$E"
-          t both "PATH=$E/bin:$PATH" "CX_ROOT=$E"
-          t all "PATH=$E/bin:$PATH" "CX_ROOT=$E" "WINEDLLPATH=$E/lib/wine" "WINELOADER=$E/bin/wine" "WINESERVER=$E/bin/wineserver"
+          t nosync "WINEMSYNC=0" "WINEESYNC=0"
+          ( wine_env; unset WINEMSYNC WINEESYNC; export WINEDEBUG="err+all,+server,+process,fixme-all"
+            "$WINE" cmd /c echo HELLO > /tmp/srv.out 2>&1; "$WINESERVER" -w )
+          echo "--- server trace around process creation"
+          grep -n -E 'new_process|exec_process|init_first_thread|get_new_process_info|process_info|NtCreateUserProcess|status=|err:' /tmp/srv.out | grep -v 'status=0$' | head -40
+          echo "--- tail"; tail -15 /tmp/srv.out
