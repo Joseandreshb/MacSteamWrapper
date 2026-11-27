@@ -28,13 +28,13 @@ log="$LOG_DIR/steam-install-$(timestamp).log"
 info "Installing silently (log: $log)..."
 # SteamSetup.exe is an NSIS installer; /S runs it without the wizard.
 with_timeout 600 run_wine "$setup" /S >>"$log" 2>&1 || true
-"$WINESERVER" -w || true
+run_wineserver -w || true
 
 if [ ! -f "$STEAM_EXE" ] && [ "$CI_MODE" -eq 0 ]; then
   warn "Silent install didn't work. Opening the normal installer: click through it,"
   warn "and UNTICK 'Run Steam' on the last page."
   run_wine "$setup" >>"$log" 2>&1 || true
-  "$WINESERVER" -w || true
+  run_wineserver -w || true
 fi
 
 [ -f "$STEAM_EXE" ] || die "Steam didn't install. See $log"

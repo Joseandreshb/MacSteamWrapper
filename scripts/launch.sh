@@ -33,7 +33,7 @@ done
 
 case "$ACTION" in
   stop)
-    WINEPREFIX="$PREFIX_DIR" "$WINESERVER" -k 2>/dev/null || true
+    run_wineserver -k 2>/dev/null || true
     ok "Stopped everything in the bottle"
     exit 0 ;;
   winecfg)

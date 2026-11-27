@@ -92,9 +92,9 @@ xattr -dr com.apple.quarantine "$work" 2>/dev/null || true
 
 # Stop anything still running from the old runtime before swapping it out.
 if [ -x "$RUNTIME_DIR/SharedSupport/wine/bin/wineserver" ]; then
-  WINEPREFIX="$PREFIX_DIR" "$RUNTIME_DIR/SharedSupport/wine/bin/wineserver" -k 2>/dev/null || true
+  run_wineserver "$RUNTIME_DIR/SharedSupport/wine/bin/wineserver" -k 2>/dev/null || true
 elif old_ws="$(find "$RUNTIME_DIR" -name wineserver -type f -print -quit 2>/dev/null)" && [ -n "$old_ws" ]; then
-  WINEPREFIX="$PREFIX_DIR" "$old_ws" -k 2>/dev/null || true
+  run_wineserver "$old_ws" -k 2>/dev/null || true
 fi
 rm -rf "$RUNTIME_DIR"
 mv "$work" "$RUNTIME_DIR"

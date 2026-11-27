@@ -75,7 +75,7 @@ step "Removing"
 ws="$(find "$RUNTIME_DIR" -name wineserver -type f -perm -u+x -print -quit 2>/dev/null || true)"
 if [ -n "$ws" ]; then
   info "Stopping Steam and Wine..."
-  WINEPREFIX="$PREFIX_DIR" "$ws" -k 2>/dev/null || true
+  run_wineserver "$ws" -k 2>/dev/null || true
   sleep 1
 fi
 
