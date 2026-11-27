@@ -1,0 +1,31 @@
+name: Temporary - Wine child process check
+on:
+  push:
+    branches: [wine11-engine]
+    paths: [.github/workflows/engine-lab.yml]
+jobs:
+  lab:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install runtime and bottle
+        run: |
+          bash scripts/01-install-deps.sh
+          bash scripts/02-create-prefix.sh || true
+      - name: Variants
+        run: |
+          set +e
+          . lib/common.sh; load_config; require_wine
+          t() {  # t <name> <env...>
+            n="$1"; shift
+            ( wine_env; export WINEDEBUG="err+all,fixme-all"; for kv in "$@"; do export "$kv"; done
+              "$WINE" cmd /c echo HELLO-$n > /tmp/$n.out 2>&1; echo "rc=$?" >> /tmp/$n.out; "$WINESERVER" -w )
+            if grep -q "HELLO-$n" /tmp/$n.out; then echo "RESULT $n: child process OK"; else echo "RESULT $n: FAILED"; tail -4 /tmp/$n.out; fi
+          }
+          E="$ENGINE_DIR"
+          t none
+          t path "PATH=$E/bin:$PATH"
+          t cxroot "CX_ROOT=$E"
+          t both "PATH=$E/bin:$PATH" "CX_ROOT=$E"
+          t all "PATH=$E/bin:$PATH" "CX_ROOT=$E" "WINEDLLPATH=$E/lib/wine" "WINELOADER=$E/bin/wine" "WINESERVER=$E/bin/wineserver"
