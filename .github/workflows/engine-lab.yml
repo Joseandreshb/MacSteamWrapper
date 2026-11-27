@@ -1,4 +1,4 @@
-name: Temporary - Wine child process check
+name: Temporary - compare Wine engines
 on:
   push:
     branches: [wine11-engine]
@@ -6,31 +6,29 @@ on:
 jobs:
   lab:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [WS12WineSikarugir10.0_6, WS12WineSikarugir11.0_1]
+        avx: ["1", "0"]
     steps:
       - uses: actions/checkout@v4
-      - name: Install runtime and bottle
+      - name: Install with ${{ matrix.engine }}
         run: |
+          echo 'WINE_ENGINE_URL="https://github.com/Sikarugir-App/Engines/releases/download/v1.0/${{ matrix.engine }}.tar.xz"' > config/local.env
           bash scripts/01-install-deps.sh
           bash scripts/02-create-prefix.sh || true
-      - name: Variants
+      - name: Start a second process
         run: |
           set +e
           . lib/common.sh; load_config; require_wine
-          t() {  # t <name> <env...>
-            n="$1"; shift
-            ( wine_env; export WINEDEBUG="err+all,fixme-all"; for kv in "$@"; do export "$kv"; done
-              "$WINE" cmd /c echo HELLO-$n > /tmp/$n.out 2>&1; echo "rc=$?" >> /tmp/$n.out; "$WINESERVER" -w )
-            if grep -q "HELLO-$n" /tmp/$n.out; then echo "RESULT $n: child process OK"; else echo "RESULT $n: FAILED"; tail -4 /tmp/$n.out; fi
-          }
-          E="$ENGINE_DIR"
-          t nosync "WINEMSYNC=0" "WINEESYNC=0"
-          ( wine_env; unset WINEMSYNC WINEESYNC; export WINEDEBUG="err+all,warn+all,+server,+process,+module,+loaddll,fixme-all"
-            "$WINE" cmd /c echo HELLO > /tmp/srv.out 2>&1; "$WINESERVER" -w )
-          echo "--- everything the child process (2nd process) did"
-          child=$(grep -m1 -oE '^[0-9a-f]{4}: init_first_thread\(\) = 0 \{ pid=0028' /tmp/srv.out | cut -c1-4)
-          echo "child thread id: $child"
-          grep -E "^${child:-002c}[: ]" /tmp/srv.out | grep -v 'env=L' | cut -c1-260 | head -120
-          echo "--- server trace around process creation"
-          grep -n -E 'new_process|exec_process|init_first_thread|get_new_process_info|process_info|NtCreateUserProcess|status=|err:' /tmp/srv.out | grep -v 'status=0$' | head -40
-          echo "--- tail"; tail -15 /tmp/srv.out
+          ( wine_env; [ "${{ matrix.avx }}" = 0 ] && unset ROSETTA_ADVERTISE_AVX; export WINEDEBUG="err+all,fixme-all"
+            "$WINE" cmd /c echo HELLO-CHILD > /tmp/c.out 2>&1; run_wineserver -w )
+          ( wine_env; [ "${{ matrix.avx }}" = 0 ] && unset ROSETTA_ADVERTISE_AVX; export WINEDEBUG="err+all,fixme-all"
+            "$WINE" reg add 'HKCU\Software\MSWTest' /v ok /t REG_SZ /d yes /f > /tmp/r.out 2>&1; run_wineserver -w )
+          echo "=== ${{ matrix.engine }} avx=${{ matrix.avx }}"
+          cat "$ENGINE_DIR/version"
+          if grep -q HELLO-CHILD /tmp/c.out; then echo "RESULT cmd: OK"; else echo "RESULT cmd: FAILED"; tail -3 /tmp/c.out; fi
+          if grep -q MSWTest "$PREFIX_DIR/user.reg"; then echo "RESULT reg: OK"; else echo "RESULT reg: FAILED"; tail -3 /tmp/r.out; fi
+          ls "$PREFIX_DIR/drive_c/windows/system32" | wc -l
