@@ -29,7 +29,7 @@ else
 fi
 
 # ---------- Wine runtime ----------
-step "Wine runtime (Sikarugir Wine 11 engine)"
+step "Wine runtime (Sikarugir Wine engine)"
 
 if [ "$FORCE" -eq 0 ] && runtime_current; then
   ok "Already installed: $(head -n 1 "$RUNTIME_DIR/VERSION")"

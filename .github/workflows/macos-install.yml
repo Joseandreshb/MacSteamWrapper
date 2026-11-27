@@ -63,11 +63,6 @@ jobs:
           LOGS="$HOME/Library/Application Support/MacSteamWrapper/logs"
           STEAM="$HOME/Library/Application Support/MacSteamWrapper/prefix/drive_c/Program Files (x86)/Steam"
           mkdir -p "$RUNNER_TEMP/shots"
-          if [ ! -f "$STEAM/steam.exe" ]; then
-            echo "Steam isn't installed: GitHub's virtual Macs can't start new Wine 11 processes, so Steam can only be tested on a real Mac."
-            echo "### Steam smoke test skipped: Steam can't be installed on GitHub's virtual Macs (Wine 11 can't start child processes there). Test on a real Mac." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           bash "$BIN/launch.sh" --background
           for t in 30 60 120 180 240; do
             sleep $(( t - ${prev:-0} )); prev=$t
