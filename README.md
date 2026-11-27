@@ -103,8 +103,8 @@ Compatibility results are only valid for the machine they came from.
 
 | Model | Chip | RAM | macOS | Tester |
 |---|---|---|---|---|
-| GitHub Actions `macos-latest` | M2 Pro (virtual) | 14 GB | 26.7.2 | CI: Wine 11 runtime and bottle install; Steam can't install there (Wine 11 can't start child processes on these VMs) |
-| MacBook Air | M1 | 8 GB | 27.0.1 | Friend's Mac: Steam crashed on GPTK Wine 7.7 (2026-11-27); Wine 11 engine not tested yet |
+| GitHub Actions `macos-latest` | M2 Pro (virtual) | 14 GB | 26.7.2 | CI: runtime, bottle, Steam install and a 4-minute Steam start-up |
+| MacBook Air | M1 | 8 GB | 27.0.1 | Friend's Mac: Steam crashed on GPTK Wine 7.7; Steam installer couldn't start on the Wine 11.0 engine (2026-11-27); Wine 10.0 engine not tested yet |
 
 ---
 
@@ -117,7 +117,7 @@ Windows game (x86_64, DirectX 11/12)
 Windows Steam client (x86_64), downloaded from Valve
         │
         ▼
-Wine 11 (Sikarugir engine, CrossOver-based)
+Wine 10 (Sikarugir engine)
         │
         ├── Graphics: D3DMetal 3.0 (Apple, DX11/12) or DXMT (DX10/11) → Metal
         │             Steam's own window always uses Wine's renderer
@@ -130,7 +130,7 @@ macOS on Apple Silicon
 
 The installer:
 
-1. **`01-install-deps.sh`** installs Rosetta 2 and downloads the Wine runtime straight from the Sikarugir project's GitHub releases: a Wine 11 engine plus the wrapper's support libraries (D3DMetal, DXMT, MoltenVK, GStreamer). No Homebrew needed (Homebrew disabled its Wine casks in September 2026). An older install is updated in place; Steam and games stay.
+1. **`01-install-deps.sh`** installs Rosetta 2 and downloads the Wine runtime straight from the Sikarugir project's GitHub releases: a Wine 10 engine plus the wrapper's support libraries (D3DMetal, DXMT, MoltenVK, GStreamer). No Homebrew needed (Homebrew disabled its Wine casks in September 2026). An older install is updated in place; Steam and games stay.
 
    Why not Apple's GPTK Wine? It's Wine 7.7, and the 2026 64-bit Steam client crashes on it at startup (page fault at `0x81` inside Wine's `bcrypt.dll`). Whisky has the same limit.
 2. **`02-create-prefix.sh`** creates the Windows "bottle", sets the Windows version and turns on Retina mode.
@@ -153,7 +153,7 @@ SHOW_FPS="1"
 | `WINDOWS_VERSION` | `win10` | `win7` is a known fix for some Steam window problems |
 | `STEAM_ARGS` | `-cef-disable-gpu -cef-disable-gpu-compositing` | Avoids Steam's black-window bug |
 | `SYNC_MODE` | `msync` | `esync` or `none` |
-| `WINE_ENGINE_URL` | Sikarugir `WS12WineSikarugir11.0_1` | Wine engine to download |
+| `WINE_ENGINE_URL` | Sikarugir `WS12WineSikarugir10.0_6` | Wine engine to download (11.0_1 can't start child processes) |
 | `WINE_TEMPLATE_URL` | Sikarugir `Template-1.0.11` | Support libraries and renderers |
 | `WINE_ENGINE_SHA256`, `WINE_TEMPLATE_SHA256` | empty | Set to refuse files that don't match |
 
@@ -202,8 +202,8 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 - [x] GitHub Actions install test on Apple Silicon
 - [x] CI run passes end to end (Rosetta, GPTK 3.0-3 with D3DMetal, bottle, Steam installed)
 - [x] First real-Mac test (M1, 8 GB, macOS 27.0.1): Steam crashed at startup on GPTK Wine 7.7
-- [x] Switch to a Wine 11 engine (Sikarugir) that runs current Steam
-- [x] CI: Wine 11 runtime and bottle install (Steam can't be tested on GitHub's virtual Macs)
+- [x] Switch to a Sikarugir Wine engine that runs current Steam (11.0_1 failed: child processes exit with code 1; 10.0_6 works)
+- [x] CI: Steam installs, updates itself and opens its "Sign in to Steam" window on the Wine 10.0 engine (2026-11-27)
 - [ ] Real-Mac test: Steam logs in
 - [ ] Risk of Rain 2 solo run to stage 3+
 - [ ] Join and host a multiplayer lobby
