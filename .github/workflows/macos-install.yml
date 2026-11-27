@@ -127,6 +127,7 @@ jobs:
           find "$HOME" -newer "$RUNNER_TEMP/msw-start" \( -type f -o -type l \) 2>/dev/null \
             | grep -v -e "^$HOME/work/" -e "^$HOME/actions-runner" -e "^$HOME/runners" \
                       -e "^$HOME/Library/Caches/" -e "^$HOME/Library/Logs/" \
+                      -e "^$HOME/Library/Application Support/CrashReporter/" \
             | sort > "$RUNNER_TEMP/new-files.txt" || true
           echo "Files created outside the install folder: $(wc -l < "$RUNNER_TEMP/new-files.txt")"
           cat "$RUNNER_TEMP/new-files.txt"
