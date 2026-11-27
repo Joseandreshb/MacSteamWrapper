@@ -11,6 +11,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$HERE/lib/common.sh"
 load_config
+ensure_dirs
 
 CI_MODE=0
 LAUNCH=1
@@ -58,6 +59,7 @@ fi
 
 step "Done"
 info "Open Steam any time with: Applications > MacSteamWrapper"
+info "Remove everything with:   Applications > Uninstall MacSteamWrapper"
 info "Problems? Run:  bash \"$INSTALL_BIN/scripts/doctor.sh\"  and share the output."
 
 if [ "$LAUNCH" -eq 1 ]; then

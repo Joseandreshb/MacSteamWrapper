@@ -25,6 +25,26 @@ You need an Apple Silicon Mac (M2–M5), macOS 27, and about 20 GB free.
 
 After that, open Steam any time from **Applications → MacSteamWrapper**.
 
+### Removing it
+
+Open **Applications → Uninstall MacSteamWrapper** and click **Remove**. That's it.
+
+It deletes everything MacSteamWrapper put on the Mac: Wine, the Windows bottle, Steam, every game installed through it, logs, and both apps. Games with Steam Cloud (including Risk of Rain 2) keep their saves online. Afterwards, delete the folder you downloaded, and drag the icon out of the Dock if you added it.
+
+Other ways to uninstall: double-click `Uninstall.command` in the downloaded folder, or run `uninstall.sh` (add `--dry-run` to see what would be deleted without deleting anything).
+
+**What stays:** Rosetta 2, because it's part of macOS and other apps use it.
+
+**Where everything lives:** MacSteamWrapper only writes to these places, and the uninstaller removes all of them:
+
+| Path | What |
+|---|---|
+| `~/Library/Application Support/MacSteamWrapper` | Wine, the bottle, Steam, games, logs, settings |
+| `~/Applications/MacSteamWrapper.app` | Launcher |
+| `~/Applications/Uninstall MacSteamWrapper.app` | Uninstaller |
+
+Wine normally also writes menu entries, desktop shortcuts and caches into hidden folders in your home folder. MacSteamWrapper turns that off and keeps those files inside the install folder instead. The automated Mac test installs, uninstalls, and fails if any Wine or Steam files are left anywhere in the home folder.
+
 ### Good to know
 
 - **Games live inside the install folder** (`~/Library/Application Support/MacSteamWrapper`). Uninstalling deletes them.
@@ -42,7 +62,8 @@ After that, open Steam any time from **Applications → MacSteamWrapper**.
 | Force-quit Steam | `launch.sh --stop` |
 | Diagnostics report | `doctor.sh` |
 | Add D3DMetal from Apple's download | `import-gptk.sh <path to .dmg>` |
-| Uninstall everything | `uninstall.sh` |
+| Uninstall everything | **Uninstall MacSteamWrapper** app, or `uninstall.sh` |
+| See what uninstall would delete | `uninstall.sh --dry-run` |
 
 All commands live in `~/Library/Application Support/MacSteamWrapper/bin/scripts/`.
 
@@ -110,7 +131,7 @@ The installer:
 1. **`01-install-deps.sh`** installs Rosetta 2 and downloads the newest Wine runtime release straight from GitHub. No Homebrew needed (Homebrew disabled its Wine casks in September 2026).
 2. **`02-create-prefix.sh`** creates the Windows "bottle", sets the Windows version and turns on Retina mode.
 3. **`03-install-steam.sh`** downloads `SteamSetup.exe` from Valve and installs it silently, falling back to the normal installer window.
-4. Copies the scripts into the install folder and builds **MacSteamWrapper.app** locally with `osacompile`, so Gatekeeper doesn't block it.
+4. Copies the scripts into the install folder and builds **MacSteamWrapper.app** and **Uninstall MacSteamWrapper.app** locally with `osacompile`, so Gatekeeper doesn't block them.
 
 ### Settings
 
@@ -139,16 +160,17 @@ SHOW_FPS="1"
 .
 ├── install.sh                 # Entry point: runs everything below
 ├── Install.command            # Double-click version of install.sh
+├── Uninstall.command          # Double-click uninstaller
 ├── lib/common.sh              # Shared helpers: config, checks, Wine env
 ├── scripts/
 │   ├── 01-install-deps.sh     # Rosetta 2 + Wine runtime download
 │   ├── 02-create-prefix.sh    # Create the Windows bottle
 │   ├── 03-install-steam.sh    # Download and install Windows Steam
 │   ├── launch.sh              # Start Steam or a game
-│   ├── make-app.sh            # Build ~/Applications/MacSteamWrapper.app
+│   ├── make-app.sh            # Build the launcher and uninstaller apps
 │   ├── import-gptk.sh         # Add D3DMetal from Apple's GPTK .dmg
 │   ├── doctor.sh              # Diagnostics report
-│   └── uninstall.sh           # Remove everything
+│   └── uninstall.sh           # Remove everything (--dry-run to preview)
 ├── config/default.env         # Default settings (override in local.env)
 ├── docs/
 │   ├── LOG.md                 # Raw output and errors from each attempt
