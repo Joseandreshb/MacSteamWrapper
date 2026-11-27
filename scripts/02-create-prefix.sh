@@ -20,21 +20,30 @@ if [ -f "$PREFIX_DIR/system.reg" ]; then
   ok "Already exists: $PREFIX_DIR"
   if [ "$(cat "$PREFIX_DIR/.msw-engine" 2>/dev/null)" != "$engine_id" ]; then
     info "Updating the bottle for the new Wine version (takes a minute)..."
-    run_wine wineboot -u >>"$LOG_DIR/prefix.log" 2>&1 \
-      || die "Updating the bottle failed. See $LOG_DIR/prefix.log"
-    "$WINESERVER" -w
+    # Like --init, this can return early with exit code 1; wait for Wine.
+    run_wine wineboot -u >>"$LOG_DIR/prefix.log" 2>&1 || true
+    "$WINESERVER" -w || true
     ok "Bottle updated"
   fi
 else
   info "Creating $PREFIX_DIR (takes a minute the first time)..."
-  mkdir -p "$PREFIX_DIR"
+  # Don't create the folder first: Wine only sets up a new bottle in a folder
+  # that doesn't exist yet.
+  rmdir "$PREFIX_DIR" 2>/dev/null || true
+  mkdir -p "$(dirname "$PREFIX_DIR")"
   { echo "# $(date) wineboot --init with $WINE"; (wine_env; env | grep -E '^(WINE|DYLD|GST|CX_|ROSETTA|XDG)' | sort); } >>"$LOG_DIR/prefix.log"
+  # wineboot returns right away (often with exit code 1) and Wine keeps
+  # building the bottle in the background, so wait for it to finish.
   rc=0
-  WINE_DEBUG="${WINE_DEBUG_BOOT:-err+all,warn+module,warn+process,+loaddll,fixme-all}" run_wine wineboot --init >>"$LOG_DIR/prefix.log" 2>&1 || rc=$?
+  WINE_DEBUG="${WINE_DEBUG_BOOT:-err+all,fixme-all}" run_wine wineboot --init >>"$LOG_DIR/prefix.log" 2>&1 || rc=$?
+  "$WINESERVER" -w || true
+  for _ in $(seq 1 60); do
+    [ -f "$PREFIX_DIR/system.reg" ] && [ -d "$PREFIX_DIR/drive_c/windows/system32" ] && break
+    sleep 2
+  done
   "$WINESERVER" -w || true
   echo "# wineboot exit code: $rc" >>"$LOG_DIR/prefix.log"
-  [ "$rc" -eq 0 ] || [ -f "$PREFIX_DIR/system.reg" ] || die "wineboot failed (exit $rc). See $LOG_DIR/prefix.log"
-  [ -f "$PREFIX_DIR/system.reg" ] || die "The bottle wasn't created. See $LOG_DIR/prefix.log"
+  [ -f "$PREFIX_DIR/system.reg" ] || die "The bottle wasn't created (wineboot exit $rc). See $LOG_DIR/prefix.log"
   ok "Created"
 fi
 printf '%s\n' "$engine_id" > "$PREFIX_DIR/.msw-engine"
