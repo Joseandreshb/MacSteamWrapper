@@ -64,7 +64,8 @@ step "Starting Steam"
 info "Log: $log"
 if [ "$BACKGROUND" -eq 1 ]; then
   wine_env
-  nohup "$WINE" "$STEAM_EXE" "${args[@]}" >>"$log" 2>&1 &
+  # Not nohup: macOS would strip the DYLD_* variables Wine needs.
+  ( trap '' HUP; exec "$WINE" "$STEAM_EXE" "${args[@]}" ) >>"$log" 2>&1 </dev/null &
   disown
   ok "Steam is starting. The first launch updates Steam and can take a few minutes."
 else
