@@ -32,6 +32,9 @@ load_config() {
   set +a
 
   RUNTIME_DIR="$MSW_HOME/runtime"
+  ENGINE_DIR="$RUNTIME_DIR/SharedSupport/wine"   # Wine itself
+  FW_DIR="$RUNTIME_DIR/Frameworks"               # support libraries + renderers
+  RENDERER_DIR="$FW_DIR/renderer"
   PREFIX_DIR="$MSW_HOME/prefix"
   DOWNLOAD_DIR="$MSW_HOME/downloads"
   LOG_DIR="$MSW_HOME/logs"
@@ -97,48 +100,79 @@ check_translator() {
 
 # ---------- wine runtime ----------
 
-# Path to the wine binary inside the downloaded runtime. GPTK builds have
-# shipped it as bin/wine64 or bin/wine depending on version.
+# Path to the wine binary inside the downloaded runtime.
 find_wine() {
-  local w
-  for name in wine64 wine; do
-    w="$(find "$RUNTIME_DIR" -path "*/bin/$name" \( -type f -o -type l \) -print -quit 2>/dev/null || true)"
-    if [ -n "$w" ]; then printf '%s\n' "$w"; return 0; fi
+  local name
+  for name in wine wine64; do
+    if [ -x "$ENGINE_DIR/bin/$name" ]; then printf '%s\n' "$ENGINE_DIR/bin/$name"; return 0; fi
   done
   return 1
 }
 
+# The runtime is current only if it was built from the configured engine.
+# Older installs used Apple's GPTK Wine 7.7, which can't run today's Steam.
+runtime_current() {
+  find_wine >/dev/null && [ -d "$FW_DIR" ] \
+    && [ "$(head -n 1 "$RUNTIME_DIR/VERSION" 2>/dev/null)" = "$(basename "$WINE_ENGINE_URL")" ]
+}
+
 require_wine() {
-  WINE="$(find_wine)" || die "Wine runtime not found in $RUNTIME_DIR. Run the installer first."
+  if ! WINE="$(find_wine)"; then
+    [ -e "$RUNTIME_DIR" ] && die "This install uses an old Wine runtime that can't run current Steam. Run install.sh again to update it."
+    die "Wine runtime not found in $RUNTIME_DIR. Run the installer first."
+  fi
+  runtime_current || die "This install uses an old Wine runtime that can't run current Steam. Run install.sh again to update it."
   WINE_BIN_DIR="$(dirname "$WINE")"
   WINESERVER="$WINE_BIN_DIR/wineserver"
-  WINE_LIB_DIR="$(cd "$WINE_BIN_DIR/../lib" 2>/dev/null && pwd || true)"
+  WINE_LIB_DIR="$ENGINE_DIR/lib"
 }
 
 d3dmetal_present() {
-  [ -n "$(find "$RUNTIME_DIR" -maxdepth 8 -name 'D3DMetal.framework' -print -quit 2>/dev/null || true)" ]
+  [ -f "$RENDERER_DIR/d3dmetal/external/libd3dshared.dylib" ] \
+    && [ -d "$RENDERER_DIR/d3dmetal/external/D3DMetal.framework" ] \
+    && [ -d "$RENDERER_DIR/d3dmetal/wine/x86_64-windows" ]
 }
+
+dxmt_present() { [ -d "$RENDERER_DIR/dxmt/wine/x86_64-windows" ]; }
 
 check_backend() {
   case "$GRAPHICS_BACKEND" in
     d3dmetal)
-      if ! d3dmetal_present; then
-        warn "D3DMetal wasn't found in the Wine runtime. DirectX 11/12 games will run badly or not at all."
-        warn "Download Apple's Game Porting Toolkit .dmg and run: scripts/import-gptk.sh <path-to-dmg>"
-      fi ;;
+      d3dmetal_present || die "D3DMetal is missing from the Wine runtime. Run: scripts/01-install-deps.sh --force" ;;
     dxmt)
-      die "GRAPHICS_BACKEND=dxmt isn't wired up yet. Use d3dmetal." ;;
+      dxmt_present || die "DXMT is missing from the Wine runtime. Run: scripts/01-install-deps.sh --force" ;;
+    wined3d) ;;
     *)
-      die "Unknown GRAPHICS_BACKEND '$GRAPHICS_BACKEND'. Use d3dmetal." ;;
+      die "Unknown GRAPHICS_BACKEND '$GRAPHICS_BACKEND'. Use d3dmetal, dxmt or wined3d." ;;
   esac
 }
 
 # Export everything Wine needs for this setup.
 wine_env() {
   export WINEPREFIX="$PREFIX_DIR"
+  # The engine's libraries (GnuTLS, GStreamer, MoltenVK, SDL...) live in the
+  # Frameworks folder; dyld finds them through the fallback path.
+  # Note: macOS drops DYLD_* variables when it starts a system program such
+  # as /usr/bin/nohup or /usr/bin/env, so Wine must be started directly.
+  export DYLD_FALLBACK_LIBRARY_PATH="$FW_DIR:$FW_DIR/GStreamer.framework/Versions/1.0/lib:/usr/lib:/usr/libexec:/usr/lib/system"
+  export GST_PLUGIN_PATH="$FW_DIR/GStreamer.framework/Versions/1.0/lib/gstreamer-1.0"
+  # Lets Rosetta report AVX support, which some newer games require.
+  export ROSETTA_ADVERTISE_AVX=1
+  # Graphics backend. The engine has a built-in list of launcher helpers
+  # (steamwebhelper.exe, Steam's overlay, Epic, EA...) that it keeps on
+  # Wine's own renderer; everything else gets the backend chosen here.
+  unset WINEDLLPATH_D3DMETAL WINEDLLPATH_DXMT CX_APPLEGPTK_LIBD3DSHARED_PATH
+  case "$GRAPHICS_BACKEND" in
+    d3dmetal)
+      export WINEDLLPATH_D3DMETAL="$RENDERER_DIR/d3dmetal/wine"
+      export CX_APPLEGPTK_LIBD3DSHARED_PATH="$RENDERER_DIR/d3dmetal/external/libd3dshared.dylib" ;;
+    dxmt)
+      export WINEDLLPATH_DXMT="$RENDERER_DIR/dxmt/wine" ;;
+  esac
   # shellcheck disable=SC2153  # WINE_DEBUG comes from config/default.env
   export WINEDEBUG="$WINE_DEBUG"
   export WINEARCH=win64
+  export WINEBOOT_HIDE_DIALOG=1
   case "$SYNC_MODE" in
     msync) export WINEMSYNC=1 WINEESYNC=1 ;;
     esync) export WINEESYNC=1; unset WINEMSYNC ;;
@@ -159,6 +193,17 @@ wine_env() {
 }
 
 run_wine() { wine_env; "$WINE" "$@"; }
+
+# Run wineserver (e.g. -w to wait, -k to stop) with Wine's environment.
+# wineserver needs DYLD_FALLBACK_LIBRARY_PATH to find libinotify; without it
+# it crashes ("Library not loaded: @rpath/libinotify.0.dylib").
+# Usage: run_wineserver [path-to-wineserver] -k|-w
+run_wineserver() {
+  local bin="${WINESERVER:-}"
+  if [ "${1:-}" != "${1#/}" ]; then bin="$1"; shift; fi
+  [ -n "$bin" ] && [ -x "$bin" ] || return 0
+  ( wine_env; "$bin" "$@" )
+}
 
 # Run a command with a time limit (macOS has no `timeout` by default).
 with_timeout() {

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# import-gptk.sh: add Apple's D3DMetal to the Wine runtime from the official
-# Game Porting Toolkit .dmg. Only needed if the runtime came without it.
+# import-gptk.sh: replace the bundled D3DMetal with the one from a newer
+# Apple Game Porting Toolkit .dmg (for example a GPTK 4 beta). Optional:
+# the Wine runtime already includes D3DMetal 3.0.
 #
 # 1. Sign in at https://developer.apple.com/games/game-porting-toolkit/
 #    with a free Apple ID and download "Evaluation environment for Windows games".
 # 2. Run:  scripts/import-gptk.sh ~/Downloads/Evaluation_environment_for_Windows_games_*.dmg
 #
+# Undo with: scripts/01-install-deps.sh --force
 # D3DMetal is licensed by Apple, which is why it's not shipped in this repo.
 set -euo pipefail
 # shellcheck source=../lib/common.sh
@@ -15,7 +17,8 @@ require_wine
 
 dmg="${1:-}"
 [ -n "$dmg" ] && [ -f "$dmg" ] || die "Usage: $0 <path to Apple's Game Porting Toolkit .dmg>"
-[ -n "$WINE_LIB_DIR" ] || die "Couldn't find the Wine runtime's lib folder."
+dest="$RENDERER_DIR/d3dmetal"
+[ -d "$dest" ] || die "No D3DMetal folder in the Wine runtime ($dest). Run scripts/01-install-deps.sh --force"
 
 step "Importing D3DMetal from $(basename "$dmg")"
 mnt="$(mktemp -d)"
@@ -24,10 +27,17 @@ hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt" -quiet || die "Coul
 
 fw="$(find "$mnt" -maxdepth 6 -name 'D3DMetal.framework' -type d -print -quit)"
 [ -n "$fw" ] || die "No D3DMetal.framework inside $dmg. Is this the right download?"
-src="$(dirname "$fw")"   # .../redist/lib/external
+external="$(dirname "$fw")"                 # .../redist/lib/external
+wine_dir="$(dirname "$external")/wine"     # .../redist/lib/wine
 
-mkdir -p "$WINE_LIB_DIR/external"
-info "Copying $(find "$src" -mindepth 1 -maxdepth 1 -exec basename {} \; | tr '\n' ' ')"
-ditto "$src" "$WINE_LIB_DIR/external"
-xattr -dr com.apple.quarantine "$WINE_LIB_DIR/external" 2>/dev/null || true
-ok "D3DMetal installed into $WINE_LIB_DIR/external"
+info "Copying $(find "$external" -mindepth 1 -maxdepth 1 -exec basename {} \; | tr '\n' ' ')"
+rm -rf "$dest/external"
+ditto "$external" "$dest/external"
+for arch in x86_64-windows x86_64-unix i386-windows; do
+  if [ -d "$wine_dir/$arch" ]; then
+    mkdir -p "$dest/wine/$arch"
+    ditto "$wine_dir/$arch" "$dest/wine/$arch"
+  fi
+done
+xattr -dr com.apple.quarantine "$dest" 2>/dev/null || true
+ok "D3DMetal from $(basename "$dmg") installed"
