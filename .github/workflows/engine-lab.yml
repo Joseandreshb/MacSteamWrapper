@@ -25,8 +25,12 @@ jobs:
           }
           E="$ENGINE_DIR"
           t nosync "WINEMSYNC=0" "WINEESYNC=0"
-          ( wine_env; unset WINEMSYNC WINEESYNC; export WINEDEBUG="err+all,+server,+process,fixme-all"
+          ( wine_env; unset WINEMSYNC WINEESYNC; export WINEDEBUG="err+all,warn+all,+server,+process,+module,+loaddll,fixme-all"
             "$WINE" cmd /c echo HELLO > /tmp/srv.out 2>&1; "$WINESERVER" -w )
+          echo "--- everything the child process (2nd process) did"
+          child=$(grep -m1 -oE '^[0-9a-f]{4}: init_first_thread\(\) = 0 \{ pid=0028' /tmp/srv.out | cut -c1-4)
+          echo "child thread id: $child"
+          grep -E "^${child:-002c}[: ]" /tmp/srv.out | grep -v 'env=L' | cut -c1-260 | head -120
           echo "--- server trace around process creation"
           grep -n -E 'new_process|exec_process|init_first_thread|get_new_process_info|process_info|NtCreateUserProcess|status=|err:' /tmp/srv.out | grep -v 'status=0$' | head -40
           echo "--- tail"; tail -15 /tmp/srv.out
