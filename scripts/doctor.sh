@@ -41,8 +41,8 @@ fi
 for f in "$LOG_DIR/prefix.log" "$(find "$LOG_DIR" -name 'steam-install-*.log' 2>/dev/null | sort | tail -n 1)"; do
   if [ -n "$f" ] && [ -s "$f" ]; then
     echo
-    echo "--- last 30 lines of $(basename "$f") ---"
-    tail -n 30 "$f"
+    echo "--- last 60 lines of $(basename "$f") ---"
+    tail -n 60 "$f"
   fi
 done
 steam_log="$PREFIX_DIR/drive_c/Program Files (x86)/Steam/logs/transport_client.txt"
