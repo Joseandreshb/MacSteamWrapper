@@ -1,0 +1,29 @@
+name: Temporary - Wine process spawn check
+on:
+  push:
+    branches: [wine11-engine]
+    paths: [.github/workflows/engine-lab.yml]
+jobs:
+  lab:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install runtime and bottle
+        run: |
+          bash scripts/01-install-deps.sh
+          bash scripts/02-create-prefix.sh || true
+      - name: Try starting a second Wine process
+        run: |
+          set +e
+          . lib/common.sh; load_config; require_wine; wine_env
+          date -u '+start %Y-%m-%d %H:%M:%S'; START="$(date '+%Y-%m-%d %H:%M:%S')"
+          export WINEDEBUG="err+all,+process,fixme-all"
+          "$WINE" cmd /c echo HELLO-FROM-WINE > /tmp/cmd.out 2>&1; echo "cmd rc=$?"
+          "$WINESERVER" -w
+          grep -m5 -E 'HELLO|err:|process' /tmp/cmd.out
+          echo "--- cmd.out (tail)"; tail -25 /tmp/cmd.out
+          echo "--- kernel / security log since start"
+          log show --start "$START" --style compact --predicate 'process == "kernel" OR process == "amfid" OR process == "syspolicyd" OR process == "oahd" OR eventMessage CONTAINS[c] "wine"' 2>/dev/null | grep -iE 'wine|amfi|deny|denied|kill|aslr|spawn|rosetta|code sign|cs_' | tail -60
+          echo "--- crash reports"; ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+          f=$(ls -t ~/Library/Logs/DiagnosticReports/*wine* 2>/dev/null | head -1); [ -n "$f" ] && head -60 "$f"
