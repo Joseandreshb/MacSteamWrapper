@@ -45,6 +45,15 @@ for f in "$LOG_DIR/prefix.log" "$(find "$LOG_DIR" -name 'steam-install-*.log' 2>
     tail -n 120 "$f"
   fi
 done
+# shellcheck disable=SC2012  # ls -t sorts by time; names are Wine process names
+crash="$(ls -t "$HOME/Library/Logs/DiagnosticReports/"wine*.ips "$HOME/Library/Logs/DiagnosticReports/"wine*.crash 2>/dev/null | head -n 1)"
+if [ -n "$crash" ]; then
+  echo
+  echo "--- newest Wine crash report: $(basename "$crash") ---"
+  # .ips files are one JSON header line plus a JSON body; show the key fields.
+  grep -oE '"(procName|procPath|exception|type|signal|codes|subtype|termination|indicator|namespace|reasons|crashed)"[^,}]{0,160}' "$crash" | head -n 25
+  grep -m 12 -oE '"symbol":"[^"]{1,80}"|"imageOffset":[0-9]+' "$crash" | head -n 12
+fi
 steam_log="$PREFIX_DIR/drive_c/Program Files (x86)/Steam/logs/transport_client.txt"
 if [ -f "$steam_log" ]; then
   echo
