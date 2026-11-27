@@ -38,7 +38,7 @@ jobs:
   install:
     needs: lint
     runs-on: macos-latest   # Apple Silicon (arm64)
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -56,6 +56,43 @@ jobs:
 
       - name: Build the apps
         run: bash "$HOME/Library/Application Support/MacSteamWrapper/bin/scripts/make-app.sh"
+
+      - name: Start Steam and watch it for 4 minutes
+        run: |
+          BIN="$HOME/Library/Application Support/MacSteamWrapper/bin/scripts"
+          LOGS="$HOME/Library/Application Support/MacSteamWrapper/logs"
+          STEAM="$HOME/Library/Application Support/MacSteamWrapper/prefix/drive_c/Program Files (x86)/Steam"
+          mkdir -p "$RUNNER_TEMP/shots"
+          bash "$BIN/launch.sh" --background
+          for t in 30 60 120 180 240; do
+            sleep $(( t - ${prev:-0} )); prev=$t
+            screencapture -x "$RUNNER_TEMP/shots/steam-${t}s.png" 2>/dev/null || true
+            n=$(ps -axo command | grep -ciE 'steam(webhelper)?\.exe' || true)
+            echo "t=${t}s  Steam processes: $n"
+          done
+          echo "--- processes"; ps -axo pid,etime,command | grep -iE 'steam|wine' | grep -v grep | cut -c1-200 || true
+          echo "--- launch log (last 60 lines)"; tail -n 60 "$LOGS/latest.log" || true
+          echo "--- Steam bootstrap_log.txt (last 30 lines)"; tail -n 30 "$STEAM/logs/bootstrap_log.txt" 2>/dev/null || echo "(none)"
+          echo "--- Steam webhelper.txt (last 15 lines)"; tail -n 15 "$STEAM/logs/webhelper.txt" 2>/dev/null || echo "(none)"
+          {
+            echo "### Steam smoke test"
+            echo '```'
+            tail -n 25 "$STEAM/logs/bootstrap_log.txt" 2>/dev/null || echo "no bootstrap log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          bash "$BIN/launch.sh" --stop
+          if grep -E 'Unhandled (page fault|exception)' "$LOGS/latest.log"; then
+            echo "Steam crashed (see the launch log above)."
+            exit 1
+          fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: steam-screenshots
+          path: ${{ runner.temp }}/shots/
+          if-no-files-found: ignore
 
       - name: Doctor report
         if: always()

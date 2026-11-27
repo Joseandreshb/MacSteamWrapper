@@ -61,7 +61,7 @@ Wine normally also writes menu entries, desktop shortcuts and caches into hidden
 | Show FPS overlay | `launch.sh --fps` |
 | Force-quit Steam | `launch.sh --stop` |
 | Diagnostics report | `doctor.sh` |
-| Add D3DMetal from Apple's download | `import-gptk.sh <path to .dmg>` |
+| Use a newer D3DMetal from Apple's download | `import-gptk.sh <path to .dmg>` |
 | Uninstall everything | **Uninstall MacSteamWrapper** app, or `uninstall.sh` |
 | See what uninstall would delete | `uninstall.sh --dry-run` |
 
@@ -116,9 +116,10 @@ Windows game (x86_64, DirectX 11/12)
 Windows Steam client (x86_64), downloaded from Valve
         │
         ▼
-Wine (Gcenx's prebuilt Game Porting Toolkit build)
+Wine 11 (Sikarugir engine, CrossOver-based)
         │
-        ├── Graphics: D3DMetal (Apple)  → Metal
+        ├── Graphics: D3DMetal 3.0 (Apple, DX11/12) or DXMT (DX10/11) → Metal
+        │             Steam's own window always uses Wine's renderer
         │
         └── CPU: Rosetta 2 (macOS 27)   or  FEX (macOS 28+, planned)
         │
@@ -128,7 +129,9 @@ macOS on Apple Silicon
 
 The installer:
 
-1. **`01-install-deps.sh`** installs Rosetta 2 and downloads the newest Wine runtime release straight from GitHub. No Homebrew needed (Homebrew disabled its Wine casks in September 2026).
+1. **`01-install-deps.sh`** installs Rosetta 2 and downloads the Wine runtime straight from the Sikarugir project's GitHub releases: a Wine 11 engine plus the wrapper's support libraries (D3DMetal, DXMT, MoltenVK, GStreamer). No Homebrew needed (Homebrew disabled its Wine casks in September 2026). An older install is updated in place; Steam and games stay.
+
+   Why not Apple's GPTK Wine? It's Wine 7.7, and the 2026 64-bit Steam client crashes on it at startup (page fault at `0x81` inside Wine's `bcrypt.dll`). Whisky has the same limit.
 2. **`02-create-prefix.sh`** creates the Windows "bottle", sets the Windows version and turns on Retina mode.
 3. **`03-install-steam.sh`** downloads `SteamSetup.exe` from Valve and installs it silently, falling back to the normal installer window.
 4. Copies the scripts into the install folder and builds **MacSteamWrapper.app** and **Uninstall MacSteamWrapper.app** locally with `osacompile`, so Gatekeeper doesn't block them.
@@ -144,13 +147,14 @@ SHOW_FPS="1"
 
 | Setting | Default | Notes |
 |---|---|---|
-| `GRAPHICS_BACKEND` | `d3dmetal` | `dxmt` planned |
+| `GRAPHICS_BACKEND` | `d3dmetal` | `dxmt` (DX10/11) or `wined3d` (troubleshooting) |
 | `X86_TRANSLATOR` | `rosetta` | `fex` planned for macOS 28 |
 | `WINDOWS_VERSION` | `win10` | `win7` is a known fix for some Steam window problems |
 | `STEAM_ARGS` | `-cef-disable-gpu -cef-disable-gpu-compositing` | Avoids Steam's black-window bug |
 | `SYNC_MODE` | `msync` | `esync` or `none` |
-| `WINE_RUNTIME_URL` | newest Gcenx GPTK release | Pin an exact build |
-| `WINE_RUNTIME_SHA256` | empty | Verify the pinned build |
+| `WINE_ENGINE_URL` | Sikarugir `WS12WineSikarugir11.0_1` | Wine engine to download |
+| `WINE_TEMPLATE_URL` | Sikarugir `Template-1.0.11` | Support libraries and renderers |
+| `WINE_ENGINE_SHA256`, `WINE_TEMPLATE_SHA256` | empty | Set to refuse files that don't match |
 
 ---
 
@@ -168,7 +172,7 @@ SHOW_FPS="1"
 │   ├── 03-install-steam.sh    # Download and install Windows Steam
 │   ├── launch.sh              # Start Steam or a game
 │   ├── make-app.sh            # Build the launcher and uninstaller apps
-│   ├── import-gptk.sh         # Add D3DMetal from Apple's GPTK .dmg
+│   ├── import-gptk.sh         # Optional: newer D3DMetal from Apple's .dmg
 │   ├── doctor.sh              # Diagnostics report
 │   └── uninstall.sh           # Remove everything (--dry-run to preview)
 ├── config/default.env         # Default settings (override in local.env)
@@ -196,14 +200,17 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 - [x] `doctor.sh` diagnostics for bug reports
 - [x] GitHub Actions install test on Apple Silicon
 - [x] CI run passes end to end (Rosetta, GPTK 3.0-3 with D3DMetal, bottle, Steam installed)
-- [ ] First real-Mac test: Steam logs in
+- [x] First real-Mac test (M1, 8 GB, macOS 27.0.1): Steam crashed at startup on GPTK Wine 7.7
+- [x] Switch to a Wine 11 engine (Sikarugir) that runs current Steam
+- [ ] CI: Steam starts on Wine 11 without crashing
+- [ ] Real-Mac test: Steam logs in
 - [ ] Risk of Rain 2 solo run to stage 3+
 - [ ] Join and host a multiplayer lobby
 
 ### Phase 2: Hardening
 - [ ] Fix whatever the first real-Mac tests find
 - [ ] Pin a known-good Wine runtime with a checksum
-- [ ] DXMT as a second graphics backend
+- [x] DXMT as a second graphics backend (`GRAPHICS_BACKEND=dxmt`)
 - [ ] Test on two or more Mac models
 - [ ] Test 3–5 other DX11/DX12 games in `COMPAT.md`
 
@@ -225,8 +232,8 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 | Steam updates break Steam under Wine | Black window or no login | `STEAM_ARGS`, `WINDOWS_VERSION=win7`, newer Wine runtime |
 | macOS 27.3 beta changes local networking | Steam window never opens ("Unexpected Transport Error") | Reported by CrossOver users; wait for Wine/macOS fix |
 | Rosetta 2 removed in macOS 28 (2027) | Wine x86 games stop running | FEX path in Phase 3 |
-| Runtime lacks D3DMetal | DX11/12 games fail | `import-gptk.sh` with Apple's .dmg |
-| Gcenx changes release format | Download step fails | Pin `WINE_RUNTIME_URL` |
+| A game breaks on D3DMetal 3.0 | Crash or missing textures | Try `GRAPHICS_BACKEND=dxmt`, or a newer D3DMetal via `import-gptk.sh` |
+| Sikarugir moves or removes its release files | Download step fails | Point `WINE_ENGINE_URL` / `WINE_TEMPLATE_URL` at the new files |
 | 8 GB Macs run out of memory | Stutter in late-game | Documented minimum, 16 GB recommended |
 
 ---
@@ -248,7 +255,7 @@ If install failed before that folder existed, run `bash ~/Downloads/MacSteamWrap
 This project downloads and configures other people's work:
 
 - [Wine](https://www.winehq.org/)
-- [Gcenx's Game Porting Toolkit builds](https://github.com/Gcenx/game-porting-toolkit)
+- [Sikarugir](https://github.com/Sikarugir-App) Wine engines and wrapper libraries
 - [Apple Game Porting Toolkit / D3DMetal](https://developer.apple.com/games/game-porting-toolkit/)
 - [DXMT](https://github.com/3Shain/dxmt)
 - [FEX](https://github.com/FEX-Emu/FEX)
@@ -256,4 +263,4 @@ This project downloads and configures other people's work:
 
 ## License
 
-TBD. D3DMetal is licensed by Apple and is never included in this repo.
+TBD. D3DMetal is licensed by Apple and is never included in this repo; the installer downloads it with the Sikarugir support files.

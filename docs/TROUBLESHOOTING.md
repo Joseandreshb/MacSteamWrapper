@@ -22,11 +22,15 @@ Reported on the macOS 27.3 beta: macOS changed how local network ports are repor
 
 ## D3DMetal: NO
 
-The Wine runtime came without Apple's D3DMetal.
+The Wine runtime is incomplete. Run `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/01-install-deps.sh --force` to download it again.
 
-1. Sign in at https://developer.apple.com/games/game-porting-toolkit/ with a free Apple ID.
-2. Download "Evaluation environment for Windows games" (.dmg).
-3. Run `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/import-gptk.sh ~/Downloads/<the .dmg>`
+## A game crashes or looks wrong with D3DMetal
+
+Try DXMT instead (DirectX 10/11 games only): add `GRAPHICS_BACKEND="dxmt"` to `config/local.env`, then `launch.sh --stop` and open Steam again.
+
+## "old Wine runtime that can't run current Steam"
+
+Installs from before November 27, 2026 used Apple's GPTK Wine 7.7, which crashes on the current Steam client ("Unhandled page fault on read access to 0000000000000081"). Download the latest zip and run the install line again: it swaps in the new Wine and keeps Steam and your games.
 
 ## Install.command "can't be opened"
 

@@ -29,59 +29,80 @@ else
 fi
 
 # ---------- Wine runtime ----------
-step "Wine runtime (Game Porting Toolkit build)"
+step "Wine runtime (Sikarugir Wine 11 engine)"
 
-if [ "$FORCE" -eq 0 ] && find_wine >/dev/null; then
-  ok "Already installed: $(cat "$RUNTIME_DIR/VERSION" 2>/dev/null || echo unknown version)"
+if [ "$FORCE" -eq 0 ] && runtime_current; then
+  ok "Already installed: $(head -n 1 "$RUNTIME_DIR/VERSION")"
   info "Use --force to download it again."
   exit 0
 fi
-
-url="$WINE_RUNTIME_URL"
-if [ -z "$url" ]; then
-  info "Looking up the newest release of $WINE_RUNTIME_REPO..."
-  api="https://api.github.com/repos/$WINE_RUNTIME_REPO/releases/latest"
-  json="$(curl -fsSL -H 'Accept: application/vnd.github+json' "$api")" \
-    || die "Couldn't reach GitHub ($api). Check your internet connection."
-  url="$(printf '%s\n' "$json" \
-    | grep -o '"browser_download_url": *"[^"]*"' \
-    | sed 's/.*"\(https[^"]*\)"/\1/' \
-    | grep -E '\.tar\.(xz|gz)$' | head -n 1 || true)"
-  [ -n "$url" ] || die "No .tar.xz download found in the latest $WINE_RUNTIME_REPO release. Set WINE_RUNTIME_URL in config/local.env."
+if [ -e "$RUNTIME_DIR" ] && ! runtime_current; then
+  info "Replacing the old Wine runtime ($(head -n 1 "$RUNTIME_DIR/VERSION" 2>/dev/null || echo unknown))."
+  info "Your Steam login and games stay; Wine updates the bottle on its next start."
 fi
 
-file="$DOWNLOAD_DIR/$(basename "$url")"
-info "Downloading $(basename "$url") (several hundred MB)..."
-curl -fL --retry 3 --progress-bar -o "$file.part" "$url" || die "Download failed: $url"
-mv "$file.part" "$file"
-
-if [ -n "$WINE_RUNTIME_SHA256" ]; then
+# fetch <url> <sha256 or empty> -> prints the downloaded file path
+fetch() {
+  local url="$1" want="$2" file
+  file="$DOWNLOAD_DIR/$(basename "$url")"
+  if [ -f "$file" ] && [ -n "$want" ] && [ "$(shasum -a 256 "$file" | awk '{print $1}')" = "$want" ]; then
+    info "Using already-downloaded $(basename "$url")" >&2
+  else
+    info "Downloading $(basename "$url")..." >&2
+    curl -fL --retry 3 --progress-bar -o "$file.part" "$url" || die "Download failed: $url"
+    mv "$file.part" "$file"
+  fi
+  local actual
   actual="$(shasum -a 256 "$file" | awk '{print $1}')"
-  [ "$actual" = "$WINE_RUNTIME_SHA256" ] || die "Checksum mismatch for $file (got $actual)."
-  ok "Checksum verified"
-else
-  info "SHA-256: $(shasum -a 256 "$file" | awk '{print $1}') (pin it with WINE_RUNTIME_SHA256)"
-fi
+  if [ -n "$want" ]; then
+    [ "$actual" = "$want" ] || { rm -f "$file"; die "Checksum mismatch for $(basename "$url") (got $actual). Not installing it."; }
+    ok "Checksum verified: $(basename "$url")" >&2
+  else
+    info "SHA-256 $(basename "$url"): $actual" >&2
+  fi
+  printf '%s\n' "$file"
+}
 
-info "Unpacking..."
-rm -rf "$RUNTIME_DIR.new"
-mkdir -p "$RUNTIME_DIR.new"
-tar -xf "$file" -C "$RUNTIME_DIR.new" || die "Couldn't unpack $file."
+engine_tar="$(fetch "$WINE_ENGINE_URL" "$WINE_ENGINE_SHA256")"
+template_tar="$(fetch "$WINE_TEMPLATE_URL" "$WINE_TEMPLATE_SHA256")"
+
+info "Unpacking (about 1 GB)..."
+work="$MSW_HOME/runtime.new"
+rm -rf "$work" "$MSW_HOME/unpack"
+mkdir -p "$work/SharedSupport" "$MSW_HOME/unpack/engine" "$MSW_HOME/unpack/template"
+tar -xf "$engine_tar" -C "$MSW_HOME/unpack/engine" 2>/dev/null || die "Couldn't unpack $(basename "$engine_tar")."
+tar -xf "$template_tar" -C "$MSW_HOME/unpack/template" 2>/dev/null || die "Couldn't unpack $(basename "$template_tar")."
+
+engine_root="$(find "$MSW_HOME/unpack/engine" -maxdepth 3 -type f -path '*/bin/wineserver' -print -quit)"
+[ -n "$engine_root" ] || die "No Wine found inside $(basename "$engine_tar")."
+engine_root="$(dirname "$(dirname "$engine_root")")"
+fw="$(find "$MSW_HOME/unpack/template" -maxdepth 4 -type d -path '*/Contents/Frameworks' -print -quit)"
+[ -n "$fw" ] || die "No Frameworks folder inside $(basename "$template_tar")."
+
+mv "$engine_root" "$work/SharedSupport/wine"
+mv "$fw" "$work/Frameworks"
+rm -rf "$MSW_HOME/unpack"
 # Downloads made with curl aren't quarantined, but clear the flag in case.
-xattr -dr com.apple.quarantine "$RUNTIME_DIR.new" 2>/dev/null || true
-rm -rf "$RUNTIME_DIR"
-mv "$RUNTIME_DIR.new" "$RUNTIME_DIR"
-basename "$url" > "$RUNTIME_DIR/VERSION"
+xattr -dr com.apple.quarantine "$work" 2>/dev/null || true
+{
+  basename "$WINE_ENGINE_URL"
+  basename "$WINE_TEMPLATE_URL"
+  cat "$work/SharedSupport/wine/version" 2>/dev/null
+} > "$work/VERSION"
 
-wine="$(find_wine)" || die "Unpacked the runtime, but no wine binary was found inside it."
-ok "Wine: $wine"
-"$wine" --version 2>/dev/null || true
-
-if d3dmetal_present; then
-  ok "D3DMetal found"
-else
-  warn "This runtime doesn't include D3DMetal. After install, add it with scripts/import-gptk.sh (see README)."
+# Stop anything still running from the old runtime before swapping it out.
+if [ -x "$RUNTIME_DIR/SharedSupport/wine/bin/wineserver" ]; then
+  WINEPREFIX="$PREFIX_DIR" "$RUNTIME_DIR/SharedSupport/wine/bin/wineserver" -k 2>/dev/null || true
+elif old_ws="$(find "$RUNTIME_DIR" -name wineserver -type f -print -quit 2>/dev/null)" && [ -n "$old_ws" ]; then
+  WINEPREFIX="$PREFIX_DIR" "$old_ws" -k 2>/dev/null || true
 fi
+rm -rf "$RUNTIME_DIR"
+mv "$work" "$RUNTIME_DIR"
 
-rm -f "$file"
+runtime_current || die "The new Wine runtime didn't install correctly."
+ok "Wine: $(sed -n 3p "$RUNTIME_DIR/VERSION")"
+d3dmetal_present && ok "D3DMetal (DirectX 11/12) included"
+dxmt_present && ok "DXMT (DirectX 10/11) included"
+
+rm -f "$engine_tar" "$template_tar"
 ok "Wine runtime ready"
