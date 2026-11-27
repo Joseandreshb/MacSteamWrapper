@@ -82,7 +82,7 @@ Compatibility results are only valid for the machine they came from.
 
 | Model | Chip | RAM | macOS | Tester |
 |---|---|---|---|---|
-| GitHub Actions `macos-latest` | Apple Silicon | 7 GB | runner version | CI (install only, no GPU) |
+| GitHub Actions `macos-latest` | M2 Pro (virtual) | 14 GB | 26.7.2 | CI: install passes (2026-11-27), no GPU so no gameplay |
 
 ---
 
@@ -173,7 +173,7 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 - [x] Locally built launcher app
 - [x] `doctor.sh` diagnostics for bug reports
 - [x] GitHub Actions install test on Apple Silicon
-- [ ] CI run passes end to end
+- [x] CI run passes end to end (Rosetta, GPTK 3.0-3 with D3DMetal, bottle, Steam installed)
 - [ ] First real-Mac test: Steam logs in
 - [ ] Risk of Rain 2 solo run to stage 3+
 - [ ] Join and host a multiplayer lobby
