@@ -29,9 +29,11 @@ else
   info "Creating $PREFIX_DIR (takes a minute the first time)..."
   mkdir -p "$PREFIX_DIR"
   { echo "# $(date) wineboot --init with $WINE"; (wine_env; env | grep -E '^(WINE|DYLD|GST|CX_|ROSETTA|XDG)' | sort); } >>"$LOG_DIR/prefix.log"
-  run_wine wineboot --init >>"$LOG_DIR/prefix.log" 2>&1 \
-    || die "wineboot failed. See $LOG_DIR/prefix.log"
-  "$WINESERVER" -w
+  rc=0
+  WINE_DEBUG="err+all,fixme-all" run_wine wineboot --init >>"$LOG_DIR/prefix.log" 2>&1 || rc=$?
+  "$WINESERVER" -w || true
+  echo "# wineboot exit code: $rc" >>"$LOG_DIR/prefix.log"
+  [ "$rc" -eq 0 ] || [ -f "$PREFIX_DIR/system.reg" ] || die "wineboot failed (exit $rc). See $LOG_DIR/prefix.log"
   [ -f "$PREFIX_DIR/system.reg" ] || die "The bottle wasn't created. See $LOG_DIR/prefix.log"
   ok "Created"
 fi
