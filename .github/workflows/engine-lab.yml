@@ -32,17 +32,36 @@ jobs:
           }
           result() { if [ -f "$WINEPREFIX/system.reg" ]; then echo "RESULT $1: OK (bottle created)"; else echo "RESULT $1: FAILED"; fi; "$R/SharedSupport/wine/bin/wineserver" -k 2>/dev/null; sleep 2; }
 
-          try() {  # try <name> <extra env assignments...>
-            mk "$HOME/lab_$1"; envset "$HOME/lab_$1"; n="$1"; shift
-            env "$@" DYLD_FALLBACK_LIBRARY_PATH="$DYLD_FALLBACK_LIBRARY_PATH" "$W" wineboot --init > ~/lab/$n.out 2>&1
-            grep -m3 -E 'err:|failed' ~/lab/$n.out; result "$n"
-          }
-          FW="$HOME/lab_x/runtime/Frameworks"
-          try base
-          try arch WINEARCH=win64
-          try d3dm WINEDLLPATH_D3DMETAL="$HOME/lab_d3dm/runtime/Frameworks/renderer/d3dmetal/wine" CX_APPLEGPTK_LIBD3DSHARED_PATH="$HOME/lab_d3dm/runtime/Frameworks/renderer/d3dmetal/external/libd3dshared.dylib"
-          try avx ROSETTA_ADVERTISE_AVX=1
-          try xdg XDG_DATA_HOME="$HOME/lab_xdg/x/d" XDG_CONFIG_HOME="$HOME/lab_xdg/x/c" XDG_CACHE_HOME="$HOME/lab_xdg/x/k" GST_REGISTRY="$HOME/lab_xdg/x/k/g.bin"
-          try ovr WINEDLLOVERRIDES="winemenubuilder.exe=d"
-          try dbg WINEDEBUG="err+all,warn+module,warn+process,+loaddll,fixme-all"
+          t0() { date +%s; }
+          echo "===== P: output to a pipe"
+          mk ~/lab_p; envset ~/lab_p; a=$(t0)
+          "$W" wineboot --init 2>&1 | tail -3; echo "pipe returned after $(( $(t0)-a ))s, system.reg: $(ls $WINEPREFIX/system.reg 2>&1)"; result P
+
+          echo "===== F: output to a file, then wineserver -w"
+          mk ~/lab_f; envset ~/lab_f; a=$(t0)
+          "$W" wineboot --init > ~/lab/f.out 2>&1; rc=$?
+          echo "wine returned rc=$rc after $(( $(t0)-a ))s, system.reg: $(ls $WINEPREFIX/system.reg 2>&1)"
+          "$R/SharedSupport/wine/bin/wineserver" -w; echo "wineserver -w returned after $(( $(t0)-a ))s, system.reg: $(ls $WINEPREFIX/system.reg 2>&1)"
+          ls "$WINEPREFIX"; pgrep -fl 'lab_f' | head; result F
+
+          echo "===== S: output to a file, poll for system.reg up to 120s"
+          mk ~/lab_s; envset ~/lab_s; a=$(t0)
+          "$W" wineboot --init > ~/lab/s.out 2>&1; rc=$?; echo "wine rc=$rc after $(( $(t0)-a ))s"
+          for i in $(seq 1 60); do [ -f "$WINEPREFIX/system.reg" ] && break; sleep 2; done
+          echo "system.reg after $(( $(t0)-a ))s: $(ls $WINEPREFIX/system.reg 2>&1)"; ls "$WINEPREFIX/drive_c" 2>&1 | tr '\n' ' '; echo
+          "$R/SharedSupport/wine/bin/wineserver" -w; result S
+
+          echo "===== W: plain 'wine wineboot' (no --init) to a file"
+          mk ~/lab_w; envset ~/lab_w; a=$(t0)
+          "$W" wineboot > ~/lab/w.out 2>&1; rc=$?; echo "wine rc=$rc after $(( $(t0)-a ))s"
+          "$R/SharedSupport/wine/bin/wineserver" -w; echo "after -w $(( $(t0)-a ))s"; result W
+
+          echo "===== X: our full env, file, poll"
+          mk ~/lab_x; envset ~/lab_x
+          export WINEARCH=win64 ROSETTA_ADVERTISE_AVX=1 WINEDLLOVERRIDES="winemenubuilder.exe=d" XDG_DATA_HOME=~/lab_x/xdg/d XDG_CONFIG_HOME=~/lab_x/xdg/c XDG_CACHE_HOME=~/lab_x/xdg/k GST_REGISTRY=~/lab_x/xdg/k/g.bin
+          export WINEDLLPATH_D3DMETAL="$FW/renderer/d3dmetal/wine" CX_APPLEGPTK_LIBD3DSHARED_PATH="$FW/renderer/d3dmetal/external/libd3dshared.dylib"
+          "$W" wineboot --init > ~/lab/x.out 2>&1; rc=$?; echo "wine rc=$rc"
+          for i in $(seq 1 60); do [ -f "$WINEPREFIX/system.reg" ] && break; sleep 2; done
+          "$R/SharedSupport/wine/bin/wineserver" -w; result X
+          echo "--- x.out"; tail -5 ~/lab/x.out
           true
