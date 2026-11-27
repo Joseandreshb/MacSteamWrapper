@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - install.sh
+      - Uninstall.command
       - lib/**
       - scripts/**
       - config/**
@@ -20,6 +21,7 @@ on:
   pull_request:
     paths:
       - install.sh
+      - Uninstall.command
       - lib/**
       - scripts/**
       - config/**
@@ -31,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -x install.sh Install.command lib/*.sh scripts/*.sh
+        run: shellcheck -x install.sh Install.command Uninstall.command lib/*.sh scripts/*.sh
 
   install:
     needs: lint
@@ -46,8 +48,14 @@ jobs:
           sysctl -n machdep.cpu.brand_string
           echo "RAM: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
 
+      - name: Mark the start time (to find leftovers later)
+        run: touch "$RUNNER_TEMP/msw-start" && sleep 1
+
       - name: Install (Rosetta, Wine runtime, bottle, Steam)
         run: bash install.sh --ci
+
+      - name: Build the apps
+        run: bash "$HOME/Library/Application Support/MacSteamWrapper/bin/scripts/make-app.sh"
 
       - name: Doctor report
         if: always()
@@ -60,3 +68,34 @@ jobs:
           name: install-logs
           path: ~/Library/Application Support/MacSteamWrapper/logs/
           if-no-files-found: ignore
+
+      - name: Uninstall
+        run: bash "$HOME/Library/Application Support/MacSteamWrapper/bin/scripts/uninstall.sh" --yes
+
+      - name: Check nothing was left behind
+        run: |
+          fail=0
+          for p in "$HOME/Library/Application Support/MacSteamWrapper" \
+                   "$HOME/Applications/MacSteamWrapper.app" \
+                   "$HOME/Applications/Uninstall MacSteamWrapper.app"; do
+            if [ -e "$p" ]; then echo "STILL THERE: $p"; fail=1; fi
+          done
+          # Every file created in the home folder since the install started,
+          # minus the runner's own work folders and system caches.
+          find "$HOME" -newer "$RUNNER_TEMP/msw-start" \( -type f -o -type l \) 2>/dev/null \
+            | grep -v -e "^$HOME/work/" -e "^$HOME/actions-runner" -e "^$HOME/runners" \
+                      -e "^$HOME/Library/Caches/" -e "^$HOME/Library/Logs/" \
+            | sort > "$RUNNER_TEMP/new-files.txt" || true
+          echo "Files created outside the install folder: $(wc -l < "$RUNNER_TEMP/new-files.txt")"
+          cat "$RUNNER_TEMP/new-files.txt"
+          {
+            echo "### Files left in the home folder after uninstall"
+            echo '```'
+            cat "$RUNNER_TEMP/new-files.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -i -E 'wine|steam|macsteamwrapper|\.desktop$' "$RUNNER_TEMP/new-files.txt"; then
+            echo "Wine or Steam files were left behind (listed above)."
+            fail=1
+          fi
+          exit $fail
