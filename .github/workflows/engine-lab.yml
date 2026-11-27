@@ -32,38 +32,17 @@ jobs:
           }
           result() { if [ -f "$WINEPREFIX/system.reg" ]; then echo "RESULT $1: OK (bottle created)"; else echo "RESULT $1: FAILED"; fi; "$R/SharedSupport/wine/bin/wineserver" -k 2>/dev/null; sleep 2; }
 
-          echo "===== A: path with spaces (current design)"
-          mk "$HOME/Library/Application Support/LabA"; envset "$HOME/Library/Application Support/LabA"
-          "$W" wineboot --init 2>&1 | tail -5; result A
-
-          echo "===== B: path without spaces"
-          mk "$HOME/labB"; envset "$HOME/labB"
-          "$W" wineboot --init 2>&1 | tail -5; result B
-
-          echo "===== C: no spaces + WINELOADER/WINESERVER/WINEDLLPATH"
-          mk "$HOME/labC"; envset "$HOME/labC"
-          WINELOADER="$W" WINESERVER="$R/SharedSupport/wine/bin/wineserver" WINEDLLPATH="$R/SharedSupport/wine/lib/wine" "$W" wineboot --init 2>&1 | tail -5; result C
-
-          echo "===== D: no spaces + ad-hoc re-signed + quarantine/provenance cleared"
-          mk "$HOME/labD"; envset "$HOME/labD"
-          xattr -cr "$HOME/labD"; codesign --force --deep -s - "$R/SharedSupport/wine/bin/wine" "$R/SharedSupport/wine/bin/wineserver" 2>&1 | tail -2
-          find "$R/SharedSupport/wine/lib" -name '*.so' -exec codesign --force -s - {} \; 2>/dev/null
-          "$W" wineboot --init 2>&1 | tail -5; result D
-
-          echo "===== E: B with process/server tracing"
-          mk "$HOME/labE"; envset "$HOME/labE"
-          WINEDEBUG="err+all,+process,warn+server,fixme-all" "$W" wineboot --init 2>&1 | tail -40; result E
-
-          echo "===== F: full Sikarugir wrapper, launcher WSS-wineprefixcreate"
-          rm -rf ~/Applications/LabF.app ~/lab/t; mkdir -p ~/Applications ~/lab/t
-          tar -xf $DL/template.tar.xz -C ~/lab/t && cp -R ~/lab/t/Template-1.0.11.app ~/Applications/LabF.app
-          tar -xf $DL/engine.tar.xz -C ~/Applications/LabF.app/Contents/SharedSupport && mv ~/Applications/LabF.app/Contents/SharedSupport/wswine.bundle ~/Applications/LabF.app/Contents/SharedSupport/wine
-          ( "$HOME/Applications/LabF.app/Contents/MacOS/Sikarugir" WSS-wineprefixcreate > ~/lab/F.out 2>&1 & echo $! > ~/lab/F.pid )
-          for i in $(seq 1 60); do sleep 5; [ -f ~/Applications/LabF.app/Contents/system.reg ] && [ -d ~/Applications/LabF.app/Contents/drive_c/windows/system32 ] && break; done
-          tail -20 ~/lab/F.out
-          ls ~/Applications/LabF.app/Contents | head; ls ~/Applications/LabF.app/Contents/drive_c 2>&1 | head
-          for f in ~/Applications/LabF.app/Contents/SharedSupport/Logs/*; do echo "--- $f"; tail -25 "$f"; done
-          if [ -f ~/Applications/LabF.app/Contents/system.reg ]; then echo "RESULT F: OK"; else echo "RESULT F: FAILED"; fi
-          echo "--- env of running wine processes (F)"
-          for p in $(pgrep -f 'LabF.app/Contents/SharedSupport/wine' | head -3); do ps -E -p $p -o command= | tr ' ' '\n' | grep -E '^(WINE|DYLD|CX_|GST|MVK|ROSETTA)[A-Z_]*=' | sort -u; done
-          pkill -f LabF.app; true
+          try() {  # try <name> <extra env assignments...>
+            mk "$HOME/lab_$1"; envset "$HOME/lab_$1"; n="$1"; shift
+            env "$@" DYLD_FALLBACK_LIBRARY_PATH="$DYLD_FALLBACK_LIBRARY_PATH" "$W" wineboot --init > ~/lab/$n.out 2>&1
+            grep -m3 -E 'err:|failed' ~/lab/$n.out; result "$n"
+          }
+          FW="$HOME/lab_x/runtime/Frameworks"
+          try base
+          try arch WINEARCH=win64
+          try d3dm WINEDLLPATH_D3DMETAL="$HOME/lab_d3dm/runtime/Frameworks/renderer/d3dmetal/wine" CX_APPLEGPTK_LIBD3DSHARED_PATH="$HOME/lab_d3dm/runtime/Frameworks/renderer/d3dmetal/external/libd3dshared.dylib"
+          try avx ROSETTA_ADVERTISE_AVX=1
+          try xdg XDG_DATA_HOME="$HOME/lab_xdg/x/d" XDG_CONFIG_HOME="$HOME/lab_xdg/x/c" XDG_CACHE_HOME="$HOME/lab_xdg/x/k" GST_REGISTRY="$HOME/lab_xdg/x/k/g.bin"
+          try ovr WINEDLLOVERRIDES="winemenubuilder.exe=d"
+          try dbg WINEDEBUG="err+all,warn+module,warn+process,+loaddll,fixme-all"
+          true
