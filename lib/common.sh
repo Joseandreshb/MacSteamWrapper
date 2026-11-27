@@ -110,7 +110,8 @@ find_wine() {
 }
 
 # The runtime is current only if it was built from the configured engine.
-# Older installs used Apple's GPTK Wine 7.7, which can't run today's Steam.
+# Older installs used Apple's GPTK Wine 7.7 (can't run today's Steam) or
+# the Sikarugir Wine 11.0 engine (can't start child processes).
 runtime_current() {
   find_wine >/dev/null && [ -d "$FW_DIR" ] \
     && [ "$(head -n 1 "$RUNTIME_DIR/VERSION" 2>/dev/null)" = "$(basename "$WINE_ENGINE_URL")" ]

@@ -32,6 +32,8 @@ Try DXMT instead (DirectX 10/11 games only): add `GRAPHICS_BACKEND="dxmt"` to `c
 
 Installs from before November 27, 2026 used Apple's GPTK Wine 7.7, which crashes on the current Steam client ("Unhandled page fault on read access to 0000000000000081"). Download the latest zip and run the install line again: it swaps in the new Wine and keeps Steam and your games.
 
+The same applies to installs from the afternoon of November 27, 2026, which used a Wine 11.0 engine that couldn't start the Steam installer.
+
 ## Install.command "can't be opened"
 
 macOS blocks double-clicking downloaded scripts. Use the Terminal line instead:
