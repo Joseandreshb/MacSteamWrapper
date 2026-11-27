@@ -1,28 +1,68 @@
-# Mac Steam Wrapper (working title)
+# MacSteamWrapper
 
-A free, scriptable way to run the **Windows version of Steam** and **DirectX 11 Windows games** on Apple Silicon Macs, built by bundling existing open-source and Apple components.
+A free, one-command way to run the **Windows version of Steam** and **DirectX 11/12 Windows games** on Apple Silicon Macs, built by bundling existing open-source and Apple components.
 
 The first target game is **Risk of Rain 2**, including online multiplayer with Windows players.
 
-> **Status:** Planning. Nothing has been tested yet.
+> **Status:** Phase 1 scripts written, **not yet tested on a real Mac**. Expect bugs. If you try it, run `doctor.sh` and send the output (see [Reporting problems](#reporting-problems)).
+
+---
+
+## Quick start (for players)
+
+You need an Apple Silicon Mac (M2–M5), macOS 27, and about 20 GB free.
+
+1. Download this repo as a zip (green **Code** button → **Download ZIP**) and unzip it in Downloads.
+2. Open **Terminal** (Applications → Utilities → Terminal) and paste:
+
+   ```
+   bash ~/Downloads/MacSteamWrapper-main/install.sh
+   ```
+
+   You can also double-click `Install.command`. If macOS says it "can't be opened", use the Terminal line instead: it does the same thing.
+3. Enter your Mac password if asked (for installing Rosetta 2). The install downloads Wine and Steam and takes 10–30 minutes.
+4. Steam opens. Log in, install Risk of Rain 2, and press **Play**.
+
+After that, open Steam any time from **Applications → MacSteamWrapper**.
+
+### Good to know
+
+- **Games live inside the install folder** (`~/Library/Application Support/MacSteamWrapper`). Uninstalling deletes them.
+- **The first Steam launch updates itself** and can sit on a blank window for a few minutes.
+- **Invite friends through the Steam friends list.** The in-game Steam overlay often doesn't work.
+- **Games with kernel anti-cheat won't run** (many competitive shooters). Risk of Rain 2 doesn't use it.
+
+### Commands
+
+| What | Command |
+|---|---|
+| Open Steam | open the **MacSteamWrapper** app, or `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh` |
+| Start Risk of Rain 2 directly | `launch.sh --game 632360` |
+| Show FPS overlay | `launch.sh --fps` |
+| Force-quit Steam | `launch.sh --stop` |
+| Diagnostics report | `doctor.sh` |
+| Add D3DMetal from Apple's download | `import-gptk.sh <path to .dmg>` |
+| Uninstall everything | `uninstall.sh` |
+
+All commands live in `~/Library/Application Support/MacSteamWrapper/bin/scripts/`.
 
 ---
 
 ## Goals
 
-1. Install and launch Windows Steam on macOS with a few scripts.
+1. Install and launch Windows Steam on macOS with one command.
 2. Run Risk of Rain 2 (DirectX 11) at playable frame rates.
 3. Join and host online multiplayer lobbies with Windows players.
-4. Switch between graphics backends (D3DMetal / DXVK) without reinstalling.
+4. Run other DX11/DX12 games where the translation layers allow.
 5. Keep running after macOS 28 removes general Rosetta support.
-6. Later, wrap the scripts in a simple SwiftUI launcher app.
+6. Later, replace the AppleScript launcher with a SwiftUI app.
 
 ## Non-goals
 
 - Writing our own Wine, DirectX translator, or x86 emulator.
-- Games that use kernel-level anti-cheat (these won't run under Wine).
+- Games that use kernel-level anti-cheat.
 - Intel Macs.
-- Redistributing Apple's D3DMetal (users download it under Apple's license).
+- Redistributing Apple's D3DMetal (it's downloaded on the player's Mac under Apple's license).
 
 ---
 
@@ -32,50 +72,64 @@ The first target game is **Risk of Rain 2**, including online multiplayer with W
 |---|---|
 | Chip | Apple Silicon M2, M3, M4, or M5 (any tier) |
 | RAM | 16 GB recommended, 8 GB minimum |
-| macOS | macOS 27 (Golden Gate) |
+| macOS | macOS 27 (Golden Gate). 14–26 may work but aren't the focus. |
 | Disk | ~20 GB free (Wine, Steam, Risk of Rain 2) |
 | Future | macOS 28+ support planned via FEX in place of Rosetta 2 |
 
-### Test machine
+### Test machines
 
-Fill this in. Compatibility results are only valid for the machine they came from.
+Compatibility results are only valid for the machine they came from.
 
-| Field | Value |
-|---|---|
-| Model | _e.g. MacBook Air 13" 2023_ |
-| Chip | _e.g. M2_ |
-| RAM | _e.g. 16 GB_ |
-| macOS version | _e.g. 27.1_ |
+| Model | Chip | RAM | macOS | Tester |
+|---|---|---|---|---|
+| GitHub Actions `macos-latest` | M2 Pro (virtual) | 14 GB | 26.7.2 | CI: install passes (2026-11-27), no GPU so no gameplay |
 
 ---
 
 ## How it works
 
 ```
-Windows game (x86_64, DirectX 11)
+Windows game (x86_64, DirectX 11/12)
         │
         ▼
-Windows Steam client (x86_64)
+Windows Steam client (x86_64), downloaded from Valve
         │
         ▼
-Wine  ── translates Windows API calls to macOS
+Wine (Gcenx's prebuilt Game Porting Toolkit build)
         │
-        ├── Graphics: D3DMetal (Apple GPTK)  or  DXVK → MoltenVK → Metal
+        ├── Graphics: D3DMetal (Apple)  → Metal
         │
-        └── CPU: Rosetta 2 (macOS 27)  or  FEX (macOS 28+)
+        └── CPU: Rosetta 2 (macOS 27)   or  FEX (macOS 28+, planned)
         │
         ▼
 macOS on Apple Silicon
 ```
 
-### Swappable layers
+The installer:
 
-The scripts treat two layers as settings, not hard-coded choices:
+1. **`01-install-deps.sh`** installs Rosetta 2 and downloads the newest Wine runtime release straight from GitHub. No Homebrew needed (Homebrew disabled its Wine casks in September 2026).
+2. **`02-create-prefix.sh`** creates the Windows "bottle", sets the Windows version and turns on Retina mode.
+3. **`03-install-steam.sh`** downloads `SteamSetup.exe` from Valve and installs it silently, falling back to the normal installer window.
+4. Copies the scripts into the install folder and builds **MacSteamWrapper.app** locally with `osacompile`, so Gatekeeper doesn't block it.
 
-- **Graphics backend:** `d3dmetal` (default) or `dxvk`. Some games render correctly on one and not the other.
-- **x86 translator:** `rosetta` (default on macOS 27) or `fex` (needed on macOS 28+).
+### Settings
 
-Both are set in `config/`, so changing them doesn't need a reinstall.
+Defaults are in `config/default.env`. To change them, create `config/local.env` with only the lines you want to override, for example:
+
+```
+WINDOWS_VERSION="win7"
+SHOW_FPS="1"
+```
+
+| Setting | Default | Notes |
+|---|---|---|
+| `GRAPHICS_BACKEND` | `d3dmetal` | `dxmt` planned |
+| `X86_TRANSLATOR` | `rosetta` | `fex` planned for macOS 28 |
+| `WINDOWS_VERSION` | `win10` | `win7` is a known fix for some Steam window problems |
+| `STEAM_ARGS` | `-cef-disable-gpu -cef-disable-gpu-compositing` | Avoids Steam's black-window bug |
+| `SYNC_MODE` | `msync` | `esync` or `none` |
+| `WINE_RUNTIME_URL` | newest Gcenx GPTK release | Pin an exact build |
+| `WINE_RUNTIME_SHA256` | empty | Verify the pinned build |
 
 ---
 
@@ -83,73 +137,62 @@ Both are set in `config/`, so changing them doesn't need a reinstall.
 
 ```
 .
-├── README.md
+├── install.sh                 # Entry point: runs everything below
+├── Install.command            # Double-click version of install.sh
+├── lib/common.sh              # Shared helpers: config, checks, Wine env
 ├── scripts/
-│   ├── 01-install-deps.sh     # Rosetta 2, Homebrew, Wine, graphics backend
-│   ├── 02-create-prefix.sh    # Create a clean Wine prefix ("bottle")
-│   ├── 03-install-steam.sh    # Download and run SteamSetup.exe in the prefix
-│   └── launch.sh              # Launch Steam or a game with the right env vars
-├── config/
-│   ├── default.env            # Paths, prefix location, chosen backends
-│   ├── d3dmetal.env           # Env vars for the D3DMetal backend
-│   ├── dxvk.env               # Env vars for the DXVK backend
-│   ├── rosetta.env            # Env vars for Rosetta 2 (macOS 27)
-│   └── fex.env                # Env vars for FEX (macOS 28+), planned
+│   ├── 01-install-deps.sh     # Rosetta 2 + Wine runtime download
+│   ├── 02-create-prefix.sh    # Create the Windows bottle
+│   ├── 03-install-steam.sh    # Download and install Windows Steam
+│   ├── launch.sh              # Start Steam or a game
+│   ├── make-app.sh            # Build ~/Applications/MacSteamWrapper.app
+│   ├── import-gptk.sh         # Add D3DMetal from Apple's GPTK .dmg
+│   ├── doctor.sh              # Diagnostics report
+│   └── uninstall.sh           # Remove everything
+├── config/default.env         # Default settings (override in local.env)
 ├── docs/
 │   ├── LOG.md                 # Raw output and errors from each attempt
 │   ├── COMPAT.md              # Games tested, settings, results
 │   └── TROUBLESHOOTING.md     # Known problems and fixes
+├── .github/workflows/         # macOS install test on GitHub Actions
 └── app/                       # SwiftUI launcher (later)
 ```
-
-Wine prefixes, installers, game files, and logs are excluded by `.gitignore` and must never be committed.
 
 ---
 
 ## Roadmap
 
 ### Phase 0: Manual proof of concept
-- [ ] Install Rosetta 2 and Homebrew
-- [ ] Install Wine and the Game Porting Toolkit (D3DMetal)
-- [ ] Create a Wine prefix by hand
-- [ ] Install and log in to Windows Steam
-- [ ] Install and launch Risk of Rain 2
-- [ ] Play a solo run to stage 3+
-- [ ] Join a friend's multiplayer lobby
-- [ ] Host a multiplayer lobby
-- [ ] Record every command and error in `docs/LOG.md`
+Skipped for now: no test Mac available. Phase 1 scripts are being tested through CI and friends' Macs instead.
 
 ### Phase 1: Scripts
-- [ ] Turn the working manual steps into `scripts/01`–`03`
-- [ ] Write `launch.sh` with backend selection from `config/`
-- [ ] Run the scripts on a clean prefix and confirm they reproduce Phase 0
-- [ ] Add DXVK as a second graphics backend
+- [x] One-command installer (`install.sh`) and double-click `Install.command`
+- [x] Rosetta 2 + Wine runtime download without Homebrew
+- [x] Bottle creation and Steam silent install
+- [x] `launch.sh` with game launch, FPS overlay, stop
+- [x] Locally built launcher app
+- [x] `doctor.sh` diagnostics for bug reports
+- [x] GitHub Actions install test on Apple Silicon
+- [x] CI run passes end to end (Rosetta, GPTK 3.0-3 with D3DMetal, bottle, Steam installed)
+- [ ] First real-Mac test: Steam logs in
+- [ ] Risk of Rain 2 solo run to stage 3+
+- [ ] Join and host a multiplayer lobby
 
 ### Phase 2: Hardening
-- [ ] Fix Steam's built-in browser and login issues (CEF flags)
-- [ ] Enable E-Sync / M-Sync and measure the difference
-- [ ] Write `TROUBLESHOOTING.md` from issues found so far
-- [ ] Test on a second Mac model if possible
-- [ ] Test 3–5 other DX11 games and record them in `COMPAT.md`
+- [ ] Fix whatever the first real-Mac tests find
+- [ ] Pin a known-good Wine runtime with a checksum
+- [ ] DXMT as a second graphics backend
+- [ ] Test on two or more Mac models
+- [ ] Test 3–5 other DX11/DX12 games in `COMPAT.md`
 
 ### Phase 3: macOS 28 readiness
-- [ ] Research ARM64 Wine + FEX builds
-- [ ] Add `fex.env` and a translator switch to the scripts
-- [ ] Test on the macOS 28 beta when available
+- [ ] ARM64 Wine + FEX builds
+- [ ] Wire up `X86_TRANSLATOR=fex`
+- [ ] Test on the macOS 28 beta
 
 ### Phase 4: Launcher app
-- [ ] SwiftUI app that runs the scripts with progress output
-- [ ] Game list, per-game backend settings, log viewer
-- [ ] Optional: code signing and notarization ($99/year Apple Developer account)
-
----
-
-## Multiplayer notes
-
-- Mac players appear as Windows players to Steam, so lobbies and invites with Windows friends should work without any special cross-play support.
-- Risk of Rain 2 is not known to use anti-cheat. This still needs to be confirmed in Phase 0.
-- The Steam overlay is often unreliable under Wine. Invite friends through the Steam friends list instead.
-- Hosting is heavier than joining. In late-game runs, having a Windows PC friend host may be smoother.
+- [ ] SwiftUI app with install progress, game list, per-game settings, log viewer
+- [ ] Code signing and notarization ($99/year Apple Developer account)
 
 ---
 
@@ -157,47 +200,38 @@ Wine prefixes, installers, game files, and logs are excluded by `.gitignore` and
 
 | Risk | Impact | Plan |
 |---|---|---|
-| Rosetta 2 removed in macOS 28 (2027) | Wine x86 games stop running | Swappable translator, FEX path in Phase 3 |
-| macOS updates break the setup | Scripts stop working | Re-test after each update, log in `LOG.md` |
-| Steam's browser crashes under Wine | Store or login fails | CEF launch flags, documented in troubleshooting |
-| A game renders incorrectly | Missing textures, crashes | Switch between D3DMetal and DXVK |
-| 8 GB Macs run out of memory | Stutter in late-game | Document as minimum, recommend 16 GB |
+| Steam updates break Steam under Wine | Black window or no login | `STEAM_ARGS`, `WINDOWS_VERSION=win7`, newer Wine runtime |
+| macOS 27.3 beta changes local networking | Steam window never opens ("Unexpected Transport Error") | Reported by CrossOver users; wait for Wine/macOS fix |
+| Rosetta 2 removed in macOS 28 (2027) | Wine x86 games stop running | FEX path in Phase 3 |
+| Runtime lacks D3DMetal | DX11/12 games fail | `import-gptk.sh` with Apple's .dmg |
+| Gcenx changes release format | Download step fails | Pin `WINE_RUNTIME_URL` |
+| 8 GB Macs run out of memory | Stutter in late-game | Documented minimum, 16 GB recommended |
 
 ---
 
-## Logging results
+## Reporting problems
 
-After each attempt, add an entry to `docs/LOG.md`:
+Run this and paste the whole output into an issue or `docs/LOG.md`:
 
 ```
-## YYYY-MM-DD: short description
-Mac: M2 / 16 GB / macOS 27.x
-Backend: d3dmetal | dxvk    Translator: rosetta | fex
-Command run:
-<paste>
-Output / error:
-<paste>
-Result: worked | failed | partial
+bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/doctor.sh
 ```
 
-Add finished game results to `docs/COMPAT.md`:
-
-| Game | DX | Backend | Mac | macOS | Solo | Multiplayer | Notes |
-|---|---|---|---|---|---|---|---|
-| Risk of Rain 2 | 11 | | | | | | |
+If install failed before that folder existed, run `bash ~/Downloads/MacSteamWrapper-main/scripts/doctor.sh` instead.
 
 ---
 
 ## Credits
 
-This project bundles and configures other people's work:
+This project downloads and configures other people's work:
 
 - [Wine](https://www.winehq.org/)
+- [Gcenx's Game Porting Toolkit builds](https://github.com/Gcenx/game-porting-toolkit)
 - [Apple Game Porting Toolkit / D3DMetal](https://developer.apple.com/games/game-porting-toolkit/)
-- [DXVK](https://github.com/doitsujin/dxvk) and [MoltenVK](https://github.com/KhronosGroup/MoltenVK)
+- [DXMT](https://github.com/3Shain/dxmt)
 - [FEX](https://github.com/FEX-Emu/FEX)
-- Prior work by CrossOver (CodeWeavers), Whisky, and Gcenx's Wine builds
+- Prior work by CrossOver (CodeWeavers), Whisky, Sikarugir, and Heroic
 
 ## License
 
-TBD. Note that D3DMetal is licensed by Apple and cannot be redistributed in this repo.
+TBD. D3DMetal is licensed by Apple and is never included in this repo.

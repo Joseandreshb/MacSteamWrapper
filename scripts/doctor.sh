@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# doctor.sh: print a diagnostics report. Paste the output into docs/LOG.md
+# or send it to whoever is helping you.
+set -uo pipefail
+# shellcheck source=../lib/common.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/common.sh"
+load_config
+
+yn() { if "$@" >/dev/null 2>&1; then echo yes; else echo NO; fi; }
+
+echo '```'
+echo "MacSteamWrapper doctor  $(date)"
+echo "macOS:       $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+echo "Chip:        $(sysctl -n machdep.cpu.brand_string 2>/dev/null)"
+echo "RAM:         $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
+echo "Free disk:   $(df -g "$HOME" | awk 'NR==2 {print $4}') GB"
+echo "Rosetta 2:   $(yn rosetta_installed)"
+echo "Install dir: $MSW_HOME"
+echo "Runtime:     $(cat "$RUNTIME_DIR/VERSION" 2>/dev/null || echo 'not installed')"
+if w="$(find_wine)"; then
+  echo "Wine:        $w"
+  echo "Wine ver:    $("$w" --version 2>/dev/null || echo '?')"
+else
+  echo "Wine:        NOT FOUND"
+fi
+echo "D3DMetal:    $(yn d3dmetal_present)"
+echo "Bottle:      $(yn test -f "$PREFIX_DIR/system.reg")"
+echo "Steam:       $(yn test -f "$STEAM_EXE")"
+echo "App:         $(yn test -d "$APP_PATH")"
+echo "Settings:    backend=$GRAPHICS_BACKEND translator=$X86_TRANSLATOR sync=$SYNC_MODE winver=$WINDOWS_VERSION"
+echo "Steam args:  $STEAM_ARGS"
+if [ -f "$LOG_DIR/latest.log" ]; then
+  echo
+  echo "--- last 40 lines of $(readlink "$LOG_DIR/latest.log" 2>/dev/null || echo latest.log) ---"
+  tail -n 40 "$LOG_DIR/latest.log"
+fi
+steam_log="$PREFIX_DIR/drive_c/Program Files (x86)/Steam/logs/transport_client.txt"
+if [ -f "$steam_log" ]; then
+  echo
+  echo "--- last 15 lines of Steam transport_client.txt ---"
+  tail -n 15 "$steam_log"
+fi
+echo '```'
