@@ -1,0 +1,28 @@
+# Wine prefixes / bottles
+prefix/
+prefixes/
+bottles/
+*.wineprefix/
+
+# Downloaded installers and game files
+downloads/
+*.exe
+*.msi
+*.dmg
+*.pkg
+steamapps/
+
+# Logs and local overrides
+logs/
+*.log
+config/local.env
+
+# macOS
+.DS_Store
+
+# Xcode / Swift (app/)
+app/**/build/
+app/**/DerivedData/
+app/**/.build/
+*.xcuserstate
+xcuserdata/
