@@ -12,6 +12,7 @@ set -euo pipefail
 # shellcheck source=../lib/common.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/common.sh"
 load_config
+ensure_dirs
 require_wine
 
 BACKGROUND=0

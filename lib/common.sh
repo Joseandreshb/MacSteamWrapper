@@ -37,9 +37,14 @@ load_config() {
   LOG_DIR="$MSW_HOME/logs"
   INSTALL_BIN="$MSW_HOME/bin"
   APP_PATH="$HOME/Applications/MacSteamWrapper.app"
+  UNINSTALL_APP_PATH="$HOME/Applications/Uninstall MacSteamWrapper.app"
+  XDG_DIR="$MSW_HOME/xdg"
   STEAM_EXE="$PREFIX_DIR/drive_c/Program Files (x86)/Steam/steam.exe"
-  mkdir -p "$MSW_HOME" "$DOWNLOAD_DIR" "$LOG_DIR"
 }
+
+# Create the install folders. Only scripts that install or run things call
+# this, so uninstall.sh and doctor.sh never create folders.
+ensure_dirs() { mkdir -p "$MSW_HOME" "$DOWNLOAD_DIR" "$LOG_DIR" "$XDG_DIR"; }
 
 # ---------- system checks ----------
 
@@ -140,8 +145,17 @@ wine_env() {
     none)  unset WINEMSYNC WINEESYNC ;;
   esac
   if [ "$SHOW_FPS" = "1" ]; then export MTL_HUD_ENABLED=1; else unset MTL_HUD_ENABLED; fi
-  # Stop Wine asking to install Mono/Gecko; Steam doesn't need them.
-  export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-mscoree,mshtml=}"
+  # Keep everything Wine writes inside the install folder, so uninstalling
+  # leaves nothing behind. Without this, Wine adds menu entries, file
+  # associations and caches under ~/.local, ~/.config and ~/.cache.
+  export XDG_DATA_HOME="$XDG_DIR/data" XDG_CONFIG_HOME="$XDG_DIR/config" XDG_CACHE_HOME="$XDG_DIR/cache"
+  export GST_REGISTRY="$XDG_DIR/cache/gstreamer-registry.bin"
+  # No desktop shortcuts or menu entries: winemenubuilder would otherwise put
+  # "Steam.desktop"-style files on the Mac desktop.
+  case ";${WINEDLLOVERRIDES:-};" in
+    *";winemenubuilder.exe=d;"*) ;;
+    *) export WINEDLLOVERRIDES="winemenubuilder.exe=d${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}" ;;
+  esac
 }
 
 run_wine() { wine_env; "$WINE" "$@"; }
