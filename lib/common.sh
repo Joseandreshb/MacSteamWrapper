@@ -194,6 +194,17 @@ wine_env() {
 
 run_wine() { wine_env; "$WINE" "$@"; }
 
+# Run wineserver (e.g. -w to wait, -k to stop) with Wine's environment.
+# wineserver needs DYLD_FALLBACK_LIBRARY_PATH to find libinotify; without it
+# it crashes ("Library not loaded: @rpath/libinotify.0.dylib").
+# Usage: run_wineserver [path-to-wineserver] -k|-w
+run_wineserver() {
+  local bin="${WINESERVER:-}"
+  if [ "${1:-}" != "${1#/}" ]; then bin="$1"; shift; fi
+  [ -n "$bin" ] && [ -x "$bin" ] || return 0
+  ( wine_env; "$bin" "$@" )
+}
+
 # Run a command with a time limit (macOS has no `timeout` by default).
 with_timeout() {
   local secs="$1"; shift
