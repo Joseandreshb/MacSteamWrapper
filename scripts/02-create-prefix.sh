@@ -16,6 +16,15 @@ fi
 
 step "Windows bottle"
 engine_id="$(head -n 1 "$RUNTIME_DIR/VERSION")"
+# A bottle from a different Wine engine with nothing installed in it (for
+# example from a failed earlier install) is cheaper to rebuild than update.
+if [ -f "$PREFIX_DIR/system.reg" ] \
+   && [ "$(cat "$PREFIX_DIR/.msw-engine" 2>/dev/null)" != "$engine_id" ] \
+   && [ ! -f "$STEAM_EXE" ]; then
+  info "Rebuilding the empty bottle for the new Wine engine..."
+  run_wineserver -k 2>/dev/null || true
+  rm -rf "$PREFIX_DIR"
+fi
 if [ -f "$PREFIX_DIR/system.reg" ]; then
   ok "Already exists: $PREFIX_DIR"
   if [ "$(cat "$PREFIX_DIR/.msw-engine" 2>/dev/null)" != "$engine_id" ]; then
