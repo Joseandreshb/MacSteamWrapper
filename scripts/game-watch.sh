@@ -16,10 +16,11 @@ set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/common.sh"
 load_config
 
-INTERVAL="${MSW_WATCH_INTERVAL:-2}"        # seconds between checks
+INTERVAL="${MSW_WATCH_INTERVAL:-10}"       # seconds between checks (one ps call each)
 STEAM_START_WAIT="${MSW_STEAM_START_WAIT:-180}"  # wait this long for Steam to appear
 STEAM_GONE_AFTER="${MSW_STEAM_GONE_AFTER:-30}"   # Steam restarts itself during updates
-GAME_GONE_AFTER="${MSW_GAME_GONE_AFTER:-6}"      # launchers often hand off to the game
+GAME_GONE_AFTER="${MSW_GAME_GONE_AFTER:-25}"     # launchers often hand off to the game;
+                                                  # keep this above INTERVAL
 RUN_DIR="$MSW_HOME/run"
 LOCK_DIR="$RUN_DIR/game-watch.lock"
 WATCH_LOG="$LOG_DIR/game-watch.log"
@@ -101,7 +102,11 @@ fi
 if [ -f "$WATCH_LOG" ] && [ "$(wc -c <"$WATCH_LOG")" -gt 1048576 ]; then : >"$WATCH_LOG"; fi
 
 stopping=0
-on_exit() { release_lock; [ "$stopping" -eq 1 ] || log "watcher stopped"; }
+sleep_pid=""
+on_exit() {
+  [ -n "$sleep_pid" ] && kill "$sleep_pid" 2>/dev/null
+  release_lock; [ "$stopping" -eq 1 ] || log "watcher stopped"
+}
 trap on_exit EXIT
 trap 'log "watcher stopped (asked to stop)"; stopping=1; exit 0' TERM INT HUP
 
@@ -154,5 +159,8 @@ EOF
     fi
   done
 
-  sleep "$INTERVAL"
+  # Sleep in the background and wait for it, so --stop is handled right away
+  # instead of after the whole interval.
+  sleep "$INTERVAL" & sleep_pid=$!
+  wait "$sleep_pid"; sleep_pid=""
 done
