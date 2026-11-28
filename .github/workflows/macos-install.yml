@@ -57,7 +57,7 @@ jobs:
       - name: Build the apps
         run: bash "$HOME/Library/Application Support/MacSteamWrapper/bin/scripts/make-app.sh"
 
-      - name: Check games get D3DMetal's d3d11.dll
+      - name: Check games get the graphics backend's d3d11.dll
         run: |
           set +e
           cd "$HOME/Library/Application Support/MacSteamWrapper/bin"
@@ -67,10 +67,10 @@ jobs:
           # The server trace shows the real file Wine opened for each DLL.
           grep -oE 'create_file\(.*d3d11\.dll"[^}]*filename="[^"]*"' /tmp/d3d.out | grep -oE 'filename="[^"]*"' | sort -u | sed "s|$HOME|~|"
           grep -oE '"[^"]*d3d11\.so"' /tmp/d3d.out | sort -u | sed "s|$HOME|~|" | head -3
-          if grep -E 'create_file\(.*d3d11\.dll' /tmp/d3d.out | grep -q 'renderer/d3dmetal/wine/x86_64-windows/d3d11.dll'; then
-            echo "OK: d3d11.dll comes from D3DMetal"
+          if grep -E 'create_file\(.*d3d11\.dll' /tmp/d3d.out | grep -q "renderer/$GRAPHICS_BACKEND/wine/x86_64-windows/d3d11.dll"; then
+            echo "OK: d3d11.dll comes from $GRAPHICS_BACKEND"
           else
-            echo "FAILED: d3d11.dll did not come from D3DMetal"; grep -E 'd3d11' /tmp/d3d.out | cut -c1-300 | head -20; exit 1
+            echo "FAILED: d3d11.dll did not come from $GRAPHICS_BACKEND"; grep -E 'd3d11' /tmp/d3d.out | cut -c1-300 | head -20; exit 1
           fi
 
       - name: Start Steam and watch it for 4 minutes
@@ -97,6 +97,11 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           bash "$BIN/launch.sh" --stop
+          if grep -q 'DesktopLoginWindow' "$STEAM/logs/webhelper.txt" 2>/dev/null; then
+            echo "OK: Steam opened its sign-in window"
+          else
+            echo "FAILED: Steam didn't open its sign-in window"; exit 1
+          fi
           if grep -E 'Unhandled (page fault|exception)' "$LOGS/latest.log"; then
             echo "Steam crashed (see the launch log above)."
             exit 1
