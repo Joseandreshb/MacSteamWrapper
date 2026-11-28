@@ -57,6 +57,22 @@ jobs:
       - name: Build the apps
         run: bash "$HOME/Library/Application Support/MacSteamWrapper/bin/scripts/make-app.sh"
 
+      - name: Check games get D3DMetal's d3d11.dll
+        run: |
+          set +e
+          cd "$HOME/Library/Application Support/MacSteamWrapper/bin"
+          . lib/common.sh; load_config; require_wine
+          ( wine_env; export WINEDEBUG="+server,err+all,fixme-all"
+            with_timeout 90 "$WINE" rundll32.exe d3d11.dll,DllCanUnloadNow > /tmp/d3d.out 2>&1; run_wineserver -k )
+          # The server trace shows the real file Wine opened for each DLL.
+          grep -oE 'create_file\(.*d3d11\.dll"[^}]*filename="[^"]*"' /tmp/d3d.out | grep -oE 'filename="[^"]*"' | sort -u | sed "s|$HOME|~|"
+          grep -oE '"[^"]*d3d11\.so"' /tmp/d3d.out | sort -u | sed "s|$HOME|~|" | head -3
+          if grep -E 'create_file\(.*d3d11\.dll' /tmp/d3d.out | grep -q 'renderer/d3dmetal/wine/x86_64-windows/d3d11.dll'; then
+            echo "OK: d3d11.dll comes from D3DMetal"
+          else
+            echo "FAILED: d3d11.dll did not come from D3DMetal"; grep -E 'd3d11' /tmp/d3d.out | cut -c1-300 | head -20; exit 1
+          fi
+
       - name: Start Steam and watch it for 4 minutes
         run: |
           BIN="$HOME/Library/Application Support/MacSteamWrapper/bin/scripts"

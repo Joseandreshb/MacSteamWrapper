@@ -5,6 +5,9 @@ set -euo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/common.sh"
 load_config
 ensure_dirs
+# Don't load D3DMetal/DXMT while setting up the bottle, or their DLLs could
+# end up copied into it; they're only used when Steam and games run.
+GRAPHICS_BACKEND="wined3d"
 require_wine
 check_translator
 
