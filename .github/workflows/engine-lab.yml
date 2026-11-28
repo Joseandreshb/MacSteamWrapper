@@ -1,0 +1,41 @@
+name: Temporary - Steam UI with D3DMetal
+on:
+  push:
+    branches: [command-docs]
+    paths: [.github/workflows/engine-lab.yml]
+jobs:
+  lab:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: d3dmetal-with-flags
+            backend: d3dmetal
+            args: "-cef-disable-gpu -cef-disable-gpu-compositing"
+          - name: d3dmetal-no-flags
+            backend: d3dmetal
+            args: ""
+          - name: wined3d-with-flags
+            backend: wined3d
+            args: "-cef-disable-gpu -cef-disable-gpu-compositing"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: bash install.sh --ci
+      - name: Start Steam (${{ matrix.name }})
+        run: |
+          set +e
+          C="$HOME/Library/Application Support/MacSteamWrapper/bin/config/local.env"
+          printf 'GRAPHICS_BACKEND="%s"\nSTEAM_ARGS="%s"\n' "${{ matrix.backend }}" "${{ matrix.args }}" > "$C"
+          BIN="$HOME/Library/Application Support/MacSteamWrapper/bin/scripts"
+          L="$HOME/Library/Application Support/MacSteamWrapper/prefix/drive_c/Program Files (x86)/Steam/logs"
+          bash "$BIN/launch.sh" --background
+          sleep 200
+          echo "=== ${{ matrix.name }}"
+          echo "webhelper processes: $(ps -axo command | grep -c '[s]teamwebhelper')"
+          grep -q 'DesktopLoginWindow' "$L/webhelper.txt" && echo "RESULT: sign-in window created" || echo "RESULT: NO sign-in window"
+          grep -c 'Connection rejected' "$L/transport_client.txt" 2>/dev/null | sed 's/^/transport rejections: /'
+          tail -6 "$L/webhelper.txt" | cut -c1-200
+          bash "$BIN/launch.sh" --stop
