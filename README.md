@@ -29,7 +29,9 @@ After that, open Steam any time from **Applications → MacSteamWrapper**.
 
 Open **Applications → Uninstall MacSteamWrapper** and click **Remove**. That's it.
 
-It deletes everything MacSteamWrapper put on the Mac: Wine, the Windows bottle, Steam, every game installed through it, logs, and both apps. Games with Steam Cloud (including Risk of Rain 2) keep their saves online. Afterwards, delete the folder you downloaded, and drag the icon out of the Dock if you added it.
+It deletes everything MacSteamWrapper put on the Mac: Wine, the Windows bottle, Steam, every game installed through it, logs, both apps, and the MacSteamWrapper folder and zip in Downloads. Games with Steam Cloud (including Risk of Rain 2) keep their saves online. If you added the icon to the Dock, drag it out.
+
+A downloaded folder is only deleted if its name starts with `MacSteamWrapper`, it contains MacSteamWrapper's own scripts, and it isn't a Git checkout.
 
 Other ways to uninstall: double-click `Uninstall.command` in the downloaded folder, or run `uninstall.sh` (add `--dry-run` to see what would be deleted without deleting anything).
 
@@ -42,6 +44,7 @@ Other ways to uninstall: double-click `Uninstall.command` in the downloaded fold
 | `~/Library/Application Support/MacSteamWrapper` | Wine, the bottle, Steam, games, logs, settings |
 | `~/Applications/MacSteamWrapper.app` | Launcher |
 | `~/Applications/Uninstall MacSteamWrapper.app` | Uninstaller |
+| `~/Downloads/MacSteamWrapper*` | The zip and folder you downloaded |
 
 Wine normally also writes menu entries, desktop shortcuts and caches into hidden folders in your home folder. MacSteamWrapper turns that off and keeps those files inside the install folder instead. The automated Mac test installs, uninstalls, and fails if any Wine or Steam files are left anywhere in the home folder.
 
