@@ -139,7 +139,13 @@ dxmt_present() { [ -d "$RENDERER_DIR/dxmt/wine/x86_64-windows" ]; }
 check_backend() {
   case "$GRAPHICS_BACKEND" in
     d3dmetal)
-      d3dmetal_present || die "D3DMetal is missing from the Wine runtime. Run: scripts/01-install-deps.sh --force" ;;
+      d3dmetal_present || die "D3DMetal is missing from the Wine runtime. Run: scripts/01-install-deps.sh --force"
+      # Only Sikarugir 11.x engines keep D3DMetal out of Steam's browser.
+      case "$(head -n 1 "$RUNTIME_DIR/VERSION" 2>/dev/null)" in
+        *Sikarugir11.*) ;;
+        *) warn "D3DMetal also loads into Steam's own browser on this Wine engine, so Steam's window may not draw."
+           warn "Use GRAPHICS_BACKEND=dxmt for DirectX 10/11 games." ;;
+      esac ;;
     dxmt)
       dxmt_present || die "DXMT is missing from the Wine runtime. Run: scripts/01-install-deps.sh --force" ;;
     wined3d) ;;

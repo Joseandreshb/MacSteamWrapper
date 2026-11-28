@@ -134,8 +134,7 @@ Windows Steam client (x86_64), downloaded from Valve
         ▼
 Wine 10 (Sikarugir engine)
         │
-        ├── Graphics: D3DMetal 3.0 (Apple, DX11/12) or DXMT (DX10/11) → Metal
-        │             Steam's own window always uses Wine's renderer
+        ├── Graphics: DXMT (DX10/11, default) or D3DMetal 3.0 (Apple, DX11/12) → Metal
         │
         └── CPU: Rosetta 2 (macOS 27)   or  FEX (macOS 28+, planned)
         │
@@ -150,7 +149,8 @@ The installer:
    Why not Apple's GPTK Wine? It's Wine 7.7, and the 2026 64-bit Steam client crashes on it at startup (page fault at `0x81` inside Wine's `bcrypt.dll`). Whisky has the same limit.
 2. **`02-create-prefix.sh`** creates the Windows "bottle", sets the Windows version and turns on Retina mode.
 3. **`03-install-steam.sh`** downloads `SteamSetup.exe` from Valve and installs it silently, falling back to the normal installer window.
-4. Copies the scripts into the install folder and builds **MacSteamWrapper.app** and **Uninstall MacSteamWrapper.app** locally with `osacompile`, so Gatekeeper doesn't block them.
+4. **`04-first-run.sh`** starts Steam once so it can download and install its ~240 MB first update, then stops it. Under Wine the updater can hang on "Update complete, launching Steam...", so doing this during install means the first real launch goes straight to the sign-in window.
+5. Copies the scripts into the install folder and builds **MacSteamWrapper.app** and **Uninstall MacSteamWrapper.app** locally with `osacompile`, so Gatekeeper doesn't block them.
 
 ### Settings
 
@@ -163,7 +163,7 @@ SHOW_FPS="1"
 
 | Setting | Default | Notes |
 |---|---|---|
-| `GRAPHICS_BACKEND` | `d3dmetal` | `dxmt` (DX10/11) or `wined3d` (troubleshooting) |
+| `GRAPHICS_BACKEND` | `dxmt` | DXMT handles DirectX 10/11. `d3dmetal` adds DirectX 12 but currently breaks Steam's own window. `wined3d` is for troubleshooting |
 | `X86_TRANSLATOR` | `rosetta` | `fex` planned for macOS 28 |
 | `WINDOWS_VERSION` | `win10` | `win7` is a known fix for some Steam window problems |
 | `STEAM_ARGS` | `-cef-disable-gpu -cef-disable-gpu-compositing` | Avoids Steam's black-window bug |
@@ -186,6 +186,7 @@ SHOW_FPS="1"
 │   ├── 01-install-deps.sh     # Rosetta 2 + Wine runtime download
 │   ├── 02-create-prefix.sh    # Create the Windows bottle
 │   ├── 03-install-steam.sh    # Download and install Windows Steam
+│   ├── 04-first-run.sh        # Let Steam finish its first update, then stop it
 │   ├── launch.sh              # Start Steam or a game
 │   ├── make-app.sh            # Build the launcher and uninstaller apps
 │   ├── import-gptk.sh         # Optional: newer D3DMetal from Apple's .dmg
@@ -228,7 +229,8 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 ### Phase 2: Hardening
 - [ ] Fix whatever the first real-Mac tests find
 - [ ] Pin a known-good Wine runtime with a checksum
-- [x] DXMT as a second graphics backend (`GRAPHICS_BACKEND=dxmt`)
+- [x] DXMT as a graphics backend, now the default: D3DMetal on the Wine 10.0 engine breaks Steam's own browser window
+- [ ] D3DMetal for DirectX 12 games without breaking Steam's window (needs per-program DLL selection)
 - [ ] Test on two or more Mac models
 - [ ] Test 3–5 other DX11/DX12 games in `COMPAT.md`
 
@@ -250,7 +252,8 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 | Steam updates break Steam under Wine | Black window or no login | `STEAM_ARGS`, `WINDOWS_VERSION=win7`, newer Wine runtime |
 | macOS 27.3 beta changes local networking | Steam window never opens ("Unexpected Transport Error") | Reported by CrossOver users; wait for Wine/macOS fix |
 | Rosetta 2 removed in macOS 28 (2027) | Wine x86 games stop running | FEX path in Phase 3 |
-| A game breaks on D3DMetal 3.0 | Crash or missing textures | Try `GRAPHICS_BACKEND=dxmt`, or a newer D3DMetal via `import-gptk.sh` |
+| A game breaks on DXMT | Crash or missing textures | Report it; `GRAPHICS_BACKEND=d3dmetal` works for games but breaks Steam's window |
+| DirectX 12 games | Only D3DMetal supports them, and it breaks Steam's window | Per-program DLL selection (planned) |
 | Sikarugir moves or removes its release files | Download step fails | Point `WINE_ENGINE_URL` / `WINE_TEMPLATE_URL` at the new files |
 | 8 GB Macs run out of memory | Stutter in late-game | Documented minimum, 16 GB recommended |
 
