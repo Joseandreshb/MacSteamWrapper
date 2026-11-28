@@ -33,6 +33,7 @@ if [ "$CI_MODE" -eq 1 ]; then
 else
   bash "$HERE/scripts/03-install-steam.sh"
 fi
+bash "$HERE/scripts/04-first-run.sh"
 
 # Copy the scripts next to the install, so the app keeps working even if
 # the downloaded folder is moved or deleted.
