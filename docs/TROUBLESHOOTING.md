@@ -37,11 +37,11 @@ The Wine runtime is incomplete. Run `bash ~/Library/Application\ Support/MacStea
 
 ## "Failed to initialize player ... InitializeEngineGraphics failed"
 
-A Unity game (Risk of Rain 2 is one) couldn't create DirectX 11 graphics, because D3DMetal wasn't loaded. Installs from before November 27, 2026 at 6 PM had this bug with the Wine 10.0 engine. Download the latest zip and run the install line again; it only updates the scripts, so it takes about a minute and keeps Steam and your games.
+A Unity game (Risk of Rain 2 is one) couldn't create DirectX 11 graphics, because no DirectX translator was loaded. Installs from November 27, 2026 had this bug. Download the latest zip and run the install line again: it only updates the scripts, takes about a minute, and keeps Steam and your games. Games now use DXMT by default.
 
-## A game crashes or looks wrong with D3DMetal
+## A game crashes or looks wrong with DXMT
 
-Try DXMT instead (DirectX 10/11 games only): add `GRAPHICS_BACKEND="dxmt"` to `config/local.env`, then `launch.sh --stop` and open Steam again.
+You can try Apple's D3DMetal: add `GRAPHICS_BACKEND="d3dmetal"` to `config/local.env`, then `launch.sh --stop` and start the game with `launch.sh --game <app ID>`. While D3DMetal is on, Steam's own window can't draw (its browser doesn't work with D3DMetal on the Wine 10.0 engine), so sign in and install the game first, and switch back afterwards.
 
 ## "old Wine runtime that can't run current Steam"
 

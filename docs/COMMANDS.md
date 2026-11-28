@@ -87,7 +87,7 @@ Settings live in a file called `local.env`. Each line sets one option, and anyth
 |---|---|
 | Open the settings file in a text editor | `touch ~/Library/Application\ Support/MacSteamWrapper/bin/config/local.env && open -e ~/Library/Application\ Support/MacSteamWrapper/bin/config/local.env` |
 | Show your current settings | `cat ~/Library/Application\ Support/MacSteamWrapper/bin/config/local.env` |
-| Use DXMT instead of D3DMetal (if a game crashes or looks wrong) | `echo 'GRAPHICS_BACKEND="dxmt"' >> ~/Library/Application\ Support/MacSteamWrapper/bin/config/local.env` |
+| Use Apple's D3DMetal instead of DXMT (for DirectX 12 games; **Steam's own window stops drawing while it's on**) | `echo 'GRAPHICS_BACKEND="d3dmetal"' >> ~/Library/Application\ Support/MacSteamWrapper/bin/config/local.env` |
 | Always show the FPS counter | `echo 'SHOW_FPS="1"' >> ~/Library/Application\ Support/MacSteamWrapper/bin/config/local.env` |
 | Make Steam report Windows 7 (a fix for some Steam window problems) | `echo 'WINDOWS_VERSION="win7"' >> ~/Library/Application\ Support/MacSteamWrapper/bin/config/local.env`<br>then `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/02-create-prefix.sh` |
 | Go back to all default settings | `rm ~/Library/Application\ Support/MacSteamWrapper/bin/config/local.env` |
@@ -104,12 +104,13 @@ These fix a broken install without starting over. Run them in order only as far 
 |---|---|
 | Download the Wine runtime again | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/01-install-deps.sh --force` |
 | Reinstall Steam if `steam.exe` is missing | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/03-install-steam.sh` |
+| Let Steam finish its first update again, then stop it | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/04-first-run.sh --force` |
 | Rebuild the Windows bottle from scratch (**deletes Steam and all games in it**) | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/02-create-prefix.sh --reset`<br>then `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/03-install-steam.sh` |
 | Rebuild the two apps in `~/Applications` | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/make-app.sh` |
 
 ### Use a newer D3DMetal (optional)
 
-The install already includes Apple's D3DMetal 3.0. To try a newer one, sign in at [Apple's Game Porting Toolkit page](https://developer.apple.com/games/game-porting-toolkit/) with a free Apple ID, download "Evaluation environment for Windows games", then run:
+The install already includes Apple's D3DMetal 3.0 (used only when `GRAPHICS_BACKEND="d3dmetal"`). To try a newer one, sign in at [Apple's Game Porting Toolkit page](https://developer.apple.com/games/game-porting-toolkit/) with a free Apple ID, download "Evaluation environment for Windows games", then run:
 ```
 bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/import-gptk.sh ~/Downloads/<the .dmg file>
 ```
@@ -148,6 +149,6 @@ rm -rf ~/Downloads/MacSteamWrapper-main ~/Downloads/MacSteamWrapper-main.zip
 | Check every script for mistakes | `shellcheck -x install.sh Install.command Uninstall.command lib/*.sh scripts/*.sh` |
 | Install into a test folder instead of the real one | `echo 'MSW_HOME="$HOME/msw-test/MacSteamWrapper"' > config/local.env` then `bash install.sh` |
 | Install without opening Steam or building apps (what CI runs) | `bash install.sh --ci` |
-| Run only one install step | `bash scripts/01-install-deps.sh`, `bash scripts/02-create-prefix.sh`, `bash scripts/03-install-steam.sh` |
+| Run only one install step | `bash scripts/01-install-deps.sh`, `bash scripts/02-create-prefix.sh`, `bash scripts/03-install-steam.sh`, `bash scripts/04-first-run.sh` |
 
 The test folder's name must contain `MacSteamWrapper`, otherwise the uninstaller refuses to delete it. Remove `config/local.env` when you're done testing.
