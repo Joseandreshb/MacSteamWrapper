@@ -28,6 +28,12 @@ build() {
     echo "(Steam hasn't been started yet)"
   fi
   echo
+  echo "--- game watcher log (last 30 lines)"
+  if [ -f "$LOG_DIR/game-watch.log" ]; then tail -n 30 "$LOG_DIR/game-watch.log"; else echo "(no log yet)"; fi
+  echo
+  echo "--- game processes right now"
+  bash "$MSW_ROOT/scripts/game-watch.sh" --list 2>&1 | cut -c1-180
+  echo
   echo "--- running Steam and Wine processes"
   # shellcheck disable=SC2009  # want elapsed time and full command lines
   ps -axo etime,command | grep -iE 'steam|wine' | grep -v -E 'grep|report\.sh' | cut -c1-180
