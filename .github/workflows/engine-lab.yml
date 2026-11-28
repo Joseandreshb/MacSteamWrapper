@@ -11,33 +11,37 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: d3dmetal-with-flags
-            backend: d3dmetal
-            args: "-cef-disable-gpu -cef-disable-gpu-compositing"
-          - name: d3dmetal-no-flags
-            backend: d3dmetal
-            args: ""
-          - name: wined3d-with-flags
-            backend: wined3d
-            args: "-cef-disable-gpu -cef-disable-gpu-compositing"
+          - name: webhelper-dx-off
+            dlls: "dxgi d3d11 d3d12 d3d12core d3d10core"
+          - name: webhelper-dx-and-nv-off
+            dlls: "dxgi d3d11 d3d12 d3d12core d3d10core nvapi64 nvngx atidxx64"
     steps:
       - uses: actions/checkout@v4
       - name: Install
         run: bash install.sh --ci
-      - name: Start Steam (${{ matrix.name }})
+      - name: Start Steam with D3DMetal (${{ matrix.name }})
         run: |
           set +e
-          C="$HOME/Library/Application Support/MacSteamWrapper/bin/config/local.env"
-          printf 'GRAPHICS_BACKEND="%s"\nSTEAM_ARGS="%s"\n' "${{ matrix.backend }}" "${{ matrix.args }}" > "$C"
-          BIN="$HOME/Library/Application Support/MacSteamWrapper/bin/scripts"
-          L="$HOME/Library/Application Support/MacSteamWrapper/prefix/drive_c/Program Files (x86)/Steam/logs"
-          echo "first-run marker: $(ls "$HOME/Library/Application Support/MacSteamWrapper/prefix/.msw-steam-updated" 2>&1)"
+          M="$HOME/Library/Application Support/MacSteamWrapper"
+          BIN="$M/bin/scripts"; L="$M/prefix/drive_c/Program Files (x86)/Steam/logs"
+          cd "$M/bin"; . lib/common.sh; load_config; require_wine
+          GRAPHICS_BACKEND=wined3d
+          for d in ${{ matrix.dlls }}; do
+            run_wine reg add 'HKCU\Software\Wine\AppDefaults\steamwebhelper.exe\DllOverrides' /v "$d" /t REG_SZ /d "" /f >/dev/null 2>&1
+          done
+          run_wineserver -w
+          grep -A12 'AppDefaults\\\\steamwebhelper.exe\\\\DllOverrides' "$M/prefix/user.reg" | head -12
+          printf 'GRAPHICS_BACKEND="d3dmetal"\n' > "$M/bin/config/local.env"
           bash "$BIN/launch.sh" --background
           for i in $(seq 1 36); do sleep 5; grep -q 'DesktopLoginWindow' "$L/webhelper.txt" 2>/dev/null && break; done
           sleep 20
           echo "=== ${{ matrix.name }}"
           echo "webhelper processes: $(ps -axo command | grep -c '[s]teamwebhelper')"
           grep -q 'DesktopLoginWindow' "$L/webhelper.txt" && echo "RESULT: sign-in window created" || echo "RESULT: NO sign-in window"
-          grep -c 'Connection rejected' "$L/transport_client.txt" 2>/dev/null | sed 's/^/transport rejections: /'
-          tail -6 "$L/webhelper.txt" | cut -c1-200
+          tail -4 "$L/webhelper.txt" | cut -c1-200
           bash "$BIN/launch.sh" --stop
+          echo "--- game-style process still gets D3DMetal?"
+          GRAPHICS_BACKEND=d3dmetal
+          ( wine_env; export WINEDEBUG="+server,err+all,fixme-all"
+            with_timeout 90 "$WINE" rundll32.exe d3d11.dll,DllCanUnloadNow > /tmp/d3d.out 2>&1; run_wineserver -k )
+          grep -E 'create_file\(.*d3d11\.dll' /tmp/d3d.out | grep -q 'renderer/d3dmetal/wine/x86_64-windows/d3d11.dll' && echo "RESULT: games get D3DMetal" || echo "RESULT: games do NOT get D3DMetal"
