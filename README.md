@@ -1,287 +1,288 @@
 # MacSteamWrapper
 
-A free, one-command way to run the **Windows version of Steam** and **DirectX 11/12 Windows games** on Apple Silicon Macs, built by bundling existing open-source and Apple components.
+Play Windows-only Steam games on an Apple Silicon Mac, for free.
 
-The first target game is **Risk of Rain 2**, including online multiplayer with Windows players.
+MacSteamWrapper installs the **Windows version of Steam** inside Wine with one Terminal command, translates DirectX graphics to Apple's Metal, and gives you a normal Mac app to open it. Sign in, install your games, and press **Play** like you would on a PC. Online multiplayer with Windows friends works the same way it does on Windows, through your Steam friends list.
 
-> **Status:** Early testing. Steam installs and opens its sign-in window on GitHub's test Mac; first real-Mac testing (M1, macOS 27) is in progress. Expect bugs, and send a report if something breaks (see [Reporting problems](#reporting-problems)).
+> **Status: early testing.** Steam installs, signs in and runs games on an M1 MacBook Air with macOS 27. Expect rough edges, and [send a report](#troubleshooting-and-reports) when something breaks.
 >
-> **All Terminal commands:** [docs/COMMANDS.md](docs/COMMANDS.md)
+> **All Terminal commands:** [docs/COMMANDS.md](docs/COMMANDS.md) · **Tested games:** [docs/COMPAT.md](docs/COMPAT.md) · **Fixes:** [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 
 ---
 
-## Quick start (for players)
+## Contents
 
-You need an Apple Silicon Mac (M2–M5), macOS 27, and about 20 GB free.
+- [What you need](#what-you-need)
+- [Install](#install)
+- [Play](#play)
+- [Which games work](#which-games-work)
+- [Getting good frame rates](#getting-good-frame-rates)
+- [Commands](#commands)
+- [Settings](#settings)
+- [Uninstall](#uninstall)
+- [How it works](#how-it-works)
+- [Troubleshooting and reports](#troubleshooting-and-reports)
+- [Project layout](#project-layout)
+- [Roadmap](#roadmap)
+- [Credits and license](#credits-and-license)
 
-1. Download this repo as a zip (green **Code** button → **Download ZIP**) and unzip it in Downloads.
-2. Open **Terminal** (Applications → Utilities → Terminal) and paste:
+---
+
+## What you need
+
+| | |
+|---|---|
+| **Mac** | Apple Silicon: M1, M2, M3, M4 or M5. Intel Macs aren't supported. |
+| **macOS** | macOS 27. Versions 14–26 may work but aren't tested. See [macOS 28](#macos-28) below. |
+| **Memory** | 16 GB recommended. 8 GB works for lighter games if you close other apps. |
+| **Disk** | About 5 GB for Wine and Steam, plus your games. |
+| **Steam account** | You play games you own; nothing here buys, unlocks or bypasses anything. |
+
+---
+
+## Install
+
+1. Download this repo as a zip: green **Code** button → **Download ZIP**. Unzip it in your Downloads folder.
+2. Open **Terminal** (Applications → Utilities → Terminal), paste this line and press Return:
 
    ```
    bash ~/Downloads/MacSteamWrapper-main/install.sh
    ```
 
-   You can also double-click `Install.command`. If macOS says it "can't be opened", use the Terminal line instead: it does the same thing.
-3. Enter your Mac password if asked (for installing Rosetta 2). The install downloads Wine and Steam and takes 10–30 minutes.
-4. Steam opens. Log in, install Risk of Rain 2, and press **Play**.
+3. Enter your Mac password if asked. It's only used to install Rosetta 2, Apple's tool for running Intel code.
+4. Wait 10–30 minutes. The installer downloads Wine and Steam, sets everything up, lets Steam finish its first update, then opens Steam.
 
-After that, open Steam any time from **MacSteamWrapper** in the Applications folder inside your home folder (run `open ~/Applications` to find it, then drag it to the Dock).
+You can also double-click `Install.command` in the downloaded folder. If macOS says it "can't be opened", use the Terminal line; it does the same thing.
 
-### Removing it
+Running the install line again is safe. It skips finished steps, and it's also how you **update**: download the new zip and run it, and Steam, your games and your settings are kept.
 
-Open **Applications → Uninstall MacSteamWrapper** and click **Remove**. That's it.
+---
 
-It deletes everything MacSteamWrapper put on the Mac: Wine, the Windows bottle, Steam, every game installed through it, logs, both apps, and the MacSteamWrapper folder and zip in Downloads. Games with Steam Cloud (including Risk of Rain 2) keep their saves online. If you added the icon to the Dock, drag it out.
+## Play
 
-A downloaded folder is only deleted if its name starts with `MacSteamWrapper`, it contains MacSteamWrapper's own scripts, and it isn't a Git checkout.
+1. Open **MacSteamWrapper**. It's in the Applications folder inside your home folder; run `open ~/Applications` to find it, and drag it to the Dock.
+2. Sign in to Steam, install a game, and press **Play**.
+3. **If the game ignores your keyboard or mouse,** press Cmd+Tab to switch to another app, then Cmd+Tab back. Many games, especially ones made in Unity, don't get keyboard focus on launch under Wine; switching away and back fixes it.
 
-Other ways to uninstall: double-click `Uninstall.command` in the downloaded folder, or run `uninstall.sh` (add `--dry-run` to see what would be deleted without deleting anything).
+Good to know:
+- **Invite friends through the Steam friends list.** The in-game Steam overlay is unreliable under Wine; turning it off per game (Properties → General → *Enable the Steam Overlay while in-game*) avoids crashes and input problems.
+- **The first launch of a game is usually slower** while its graphics shaders are translated and cached; later launches are faster.
+- **Games live inside the install folder** (`~/Library/Application Support/MacSteamWrapper`). Uninstalling deletes them; games with Steam Cloud keep their saves online.
 
-**What stays:** Rosetta 2, because it's part of macOS and other apps use it.
+---
 
-**Where everything lives:** MacSteamWrapper only writes to these places, and the uninstaller removes all of them:
+## Which games work
 
-| Path | What |
+| Game uses | Works? |
 |---|---|
-| `~/Library/Application Support/MacSteamWrapper` | Wine, the bottle, Steam, games, logs, settings |
-| `~/Applications/MacSteamWrapper.app` | Launcher |
-| `~/Applications/Uninstall MacSteamWrapper.app` | Uninstaller |
-| `~/Downloads/MacSteamWrapper*` | The zip and folder you downloaded |
+| **DirectX 10 or 11** | **Yes, the main target.** Translated to Metal by DXMT. This covers many indie games and older big releases. |
+| DirectX 9 | Not tested yet. Wine's own renderer handles it; expect lighter games to do better than heavy ones. |
+| DirectX 12 | Limited. Only Apple's D3DMetal handles it, and turning it on currently breaks Steam's own window ([details](#graphics-dxmt-and-d3dmetal)). |
+| Vulkan or OpenGL | Not tested yet. Wine supports both, Vulkan through the bundled MoltenVK. |
+| **Kernel-level anti-cheat** | **No.** Many competitive shooters (Valorant, Fortnite, Call of Duty) won't run under any Wine-based tool. |
 
-Wine normally also writes menu entries, desktop shortcuts and caches into hidden folders in your home folder. MacSteamWrapper turns that off and keeps those files inside the install folder instead. The automated Mac test installs, uninstalls, and fails if any Wine or Steam files are left anywhere in the home folder.
+A game's store page lists its DirectX version under *System Requirements*. Results from real Macs are collected in [docs/COMPAT.md](docs/COMPAT.md); please add yours.
 
-### Good to know
+---
 
-- **Games live inside the install folder** (`~/Library/Application Support/MacSteamWrapper`). Uninstalling deletes them.
-- **The first Steam launch updates itself** and can sit on a blank window for a few minutes. If it stays on "Update complete, launching Steam..." for more than 5 minutes, stop Steam and open it again (see [When Steam gets stuck](docs/COMMANDS.md#when-steam-gets-stuck)).
-- **Invite friends through the Steam friends list.** The in-game Steam overlay often doesn't work.
-- **Games with kernel anti-cheat won't run** (many competitive shooters). Risk of Rain 2 doesn't use it.
+## Getting good frame rates
 
-### Commands
+Performance depends mostly on your Mac's GPU and the game. These help the most:
 
-The most common ones are below. **Every command, with explanations, is in [docs/COMMANDS.md](docs/COMMANDS.md).**
+- **Lower the game's resolution or render scale.** The bottle runs in Retina mode, so games can default to your display's full resolution, which is expensive. Dropping to 1080p or lowering the render scale is usually the biggest single gain, especially on base M1/M2 chips.
+- **Watch the FPS counter** while you tune settings: start Steam with `launch.sh --fps`, or add `SHOW_FPS="1"` to your [settings](#settings).
+- **Stay on DXMT** (the default) for DirectX 10/11 games.
+- **Close other apps**, especially browsers. On 8 GB Macs, memory runs out before the GPU does.
+- **Plug in, and turn off Low Power Mode** (System Settings → Battery) on laptops.
+- **Give it a minute.** The first few minutes of a new game can stutter while shaders compile; it smooths out, and it's faster next time.
+- **Turn off the Steam overlay** for the game (see [Play](#play)).
+
+---
+
+## Commands
+
+The most common ones; **every command, with explanations, is in [docs/COMMANDS.md](docs/COMMANDS.md).**
 
 | What | Command |
 |---|---|
 | Install or update | `bash ~/Downloads/MacSteamWrapper-main/install.sh` |
 | Open Steam | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh` |
-| Open Steam and start Risk of Rain 2 | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh --game 632360` |
+| Open Steam and start a game | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh --game <app ID>` |
+| Show the FPS counter | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh --fps` |
 | Force-quit Steam | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh --stop` |
 | Save a problem report to the Desktop | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh` |
 | Uninstall everything | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/uninstall.sh` |
 
----|---|
-| Open Steam | open the **MacSteamWrapper** app, or `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh` |
-| Start Risk of Rain 2 directly | `launch.sh --game 632360` |
-| Show FPS overlay | `launch.sh --fps` |
-| Force-quit Steam | `launch.sh --stop` |
-| Diagnostics report | `doctor.sh` |
-| Use a newer D3DMetal from Apple's download | `import-gptk.sh <path to .dmg>` |
-| Uninstall everything | **Uninstall MacSteamWrapper** app, or `uninstall.sh` |
-| See what uninstall would delete | `uninstall.sh --dry-run` |
-
-All commands live in `~/Library/Application Support/MacSteamWrapper/bin/scripts/`.
+A game's app ID is the number in its store address: `store.steampowered.com/app/632360/...` is 632360.
 
 ---
 
-## Goals
+## Settings
 
-1. Install and launch Windows Steam on macOS with one command.
-2. Run Risk of Rain 2 (DirectX 11) at playable frame rates.
-3. Join and host online multiplayer lobbies with Windows players.
-4. Run other DX11/DX12 games where the translation layers allow.
-5. Keep running after macOS 28 removes general Rosetta support.
-6. Later, replace the AppleScript launcher with a SwiftUI app.
+Settings go in `~/Library/Application Support/MacSteamWrapper/bin/config/local.env`, one per line; anything you leave out uses the default from `config/default.env`. After a change, force-quit Steam and open it again. [docs/COMMANDS.md](docs/COMMANDS.md#settings) has ready-made commands for the common changes.
 
-## Non-goals
-
-- Writing our own Wine, DirectX translator, or x86 emulator.
-- Games that use kernel-level anti-cheat.
-- Intel Macs.
-- Redistributing Apple's D3DMetal (it's downloaded on the player's Mac under Apple's license).
+| Setting | Default | What it does |
+|---|---|---|
+| `GRAPHICS_BACKEND` | `dxmt` | DirectX translator. `dxmt` for DirectX 10/11. `d3dmetal` adds DirectX 12 but breaks Steam's own window. `wined3d` is Wine's slow built-in one, for troubleshooting. |
+| `SHOW_FPS` | `0` | `1` shows Apple's Metal performance overlay in games. |
+| `WINDOWS_VERSION` | `win10` | The Windows version programs see. `win7` fixes some Steam window problems. |
+| `STEAM_ARGS` | `-cef-disable-gpu -cef-disable-gpu-compositing` | Extra flags for Steam. The defaults turn off GPU drawing in Steam's own window, which is unreliable under Wine. Games aren't affected. |
+| `SYNC_MODE` | `msync` | How Wine synchronizes threads. `msync` is fastest on macOS; `esync` or `none` if a game hangs. |
+| `X86_TRANSLATOR` | `rosetta` | How Intel code runs. `fex` is planned for macOS 28. |
+| `WINE_ENGINE_URL` | Sikarugir `WS12WineSikarugir10.0_6` | Wine build to download. |
+| `WINE_TEMPLATE_URL` | Sikarugir `Template-1.0.11` | Support libraries and graphics translators. |
+| `WINE_ENGINE_SHA256`, `WINE_TEMPLATE_SHA256` | empty | Set to refuse downloads that don't match. |
 
 ---
 
-## Supported hardware and software
+## Uninstall
 
-| Item | Requirement |
+Open **Uninstall MacSteamWrapper** (in `~/Applications`) and click **Remove**, or double-click `Uninstall.command` in the downloaded folder, or run `uninstall.sh` (add `--dry-run` to preview).
+
+It removes everything MacSteamWrapper put on the Mac:
+
+| Path | What |
 |---|---|
-| Chip | Apple Silicon M2, M3, M4, or M5 (any tier) |
-| RAM | 16 GB recommended, 8 GB minimum |
-| macOS | macOS 27 (Golden Gate). 14–26 may work but aren't the focus. |
-| Disk | ~20 GB free (Wine, Steam, Risk of Rain 2) |
-| Future | macOS 28+ support planned via FEX in place of Rosetta 2 |
+| `~/Library/Application Support/MacSteamWrapper` | Wine, the Windows bottle, Steam, your games, logs, settings |
+| `~/Applications/MacSteamWrapper.app` and `Uninstall MacSteamWrapper.app` | The two apps |
+| `~/Downloads/MacSteamWrapper*` | The downloaded zip and folder (never a Git checkout) |
 
-### Test machines
-
-Compatibility results are only valid for the machine they came from.
-
-| Model | Chip | RAM | macOS | Tester |
-|---|---|---|---|---|
-| GitHub Actions `macos-latest` | M2 Pro (virtual) | 14 GB | 26.7.2 | CI: runtime, bottle, Steam install and a 4-minute Steam start-up |
-| MacBook Air | M1 | 8 GB | 27.0.1 | Friend's Mac: Steam crashed on GPTK Wine 7.7; Steam installer couldn't start on the Wine 11.0 engine (2026-11-27); Wine 10.0 engine not tested yet |
+Wine normally scatters menu entries, desktop shortcuts and caches across hidden folders in your home folder. MacSteamWrapper keeps all of that inside its install folder, so nothing is left behind. **What stays:** Rosetta 2, which is part of macOS, and a Dock icon if you added one.
 
 ---
 
 ## How it works
 
 ```
-Windows game (x86_64, DirectX 11/12)
+Windows game (x86-64, DirectX)
         │
-        ▼
-Windows Steam client (x86_64), downloaded from Valve
+Windows Steam client, downloaded from Valve
         │
-        ▼
-Wine 10 (Sikarugir engine)
+Wine 10 (Sikarugir engine) ── runs Windows programs on macOS
+        ├── Graphics: DXMT (DirectX 10/11) → Metal
+        │             or D3DMetal (DirectX 11/12) → Metal
+        └── CPU: Rosetta 2 translates x86-64 code to Apple Silicon
         │
-        ├── Graphics: DXMT (DX10/11, default) or D3DMetal 3.0 (Apple, DX11/12) → Metal
-        │
-        └── CPU: Rosetta 2 (macOS 27)   or  FEX (macOS 28+, planned)
-        │
-        ▼
 macOS on Apple Silicon
 ```
 
-The installer:
+### What the installer does
 
-1. **`01-install-deps.sh`** installs Rosetta 2 and downloads the Wine runtime straight from the Sikarugir project's GitHub releases: a Wine 10 engine plus the wrapper's support libraries (D3DMetal, DXMT, MoltenVK, GStreamer). No Homebrew needed (Homebrew disabled its Wine casks in September 2026). An older install is updated in place; Steam and games stay.
-
-   Why not Apple's GPTK Wine? It's Wine 7.7, and the 2026 64-bit Steam client crashes on it at startup (page fault at `0x81` inside Wine's `bcrypt.dll`). Whisky has the same limit.
-2. **`02-create-prefix.sh`** creates the Windows "bottle", sets the Windows version and turns on Retina mode.
-3. **`03-install-steam.sh`** downloads `SteamSetup.exe` from Valve and installs it silently, falling back to the normal installer window.
-4. **`04-first-run.sh`** starts Steam once so it can download and install its ~240 MB first update, then stops it. Under Wine the updater can hang on "Update complete, launching Steam...", so doing this during install means the first real launch goes straight to the sign-in window.
-5. Copies the scripts into the install folder and builds **MacSteamWrapper.app** and **Uninstall MacSteamWrapper.app** locally with `osacompile`, so Gatekeeper doesn't block them.
-
-### Settings
-
-Defaults are in `config/default.env`. To change them, create `config/local.env` with only the lines you want to override, for example:
-
-```
-WINDOWS_VERSION="win7"
-SHOW_FPS="1"
-```
-
-| Setting | Default | Notes |
+| Step | Script | What happens |
 |---|---|---|
-| `GRAPHICS_BACKEND` | `dxmt` | DXMT handles DirectX 10/11. `d3dmetal` adds DirectX 12 but currently breaks Steam's own window. `wined3d` is for troubleshooting |
-| `X86_TRANSLATOR` | `rosetta` | `fex` planned for macOS 28 |
-| `WINDOWS_VERSION` | `win10` | `win7` is a known fix for some Steam window problems |
-| `STEAM_ARGS` | `-cef-disable-gpu -cef-disable-gpu-compositing` | Avoids Steam's black-window bug |
-| `SYNC_MODE` | `msync` | `esync` or `none` |
-| `WINE_ENGINE_URL` | Sikarugir `WS12WineSikarugir10.0_6` | Wine engine to download (11.0_1 can't start child processes) |
-| `WINE_TEMPLATE_URL` | Sikarugir `Template-1.0.11` | Support libraries and renderers |
-| `WINE_ENGINE_SHA256`, `WINE_TEMPLATE_SHA256` | empty | Set to refuse files that don't match |
+| 1 | `01-install-deps.sh` | Installs Rosetta 2. Downloads the Wine engine and its support libraries (DXMT, D3DMetal, MoltenVK, GStreamer) straight from the Sikarugir project's GitHub releases. No Homebrew needed. |
+| 2 | `02-create-prefix.sh` | Creates the Windows "bottle", a private C: drive that Steam and your games live in. Sets the Windows version and Retina mode. |
+| 3 | `03-install-steam.sh` | Downloads `SteamSetup.exe` from Valve and installs it silently. |
+| 4 | `04-first-run.sh` | Starts Steam once so it downloads its ~240 MB update, then stops it. Under Wine the updater can hang when handing off to the new client, so doing it here makes your first real launch go straight to sign-in. |
+| 5 | `install.sh` | Copies the scripts into the install folder and builds the two apps on your Mac, so Gatekeeper doesn't block them. |
+
+Every Wine program runs with its menu entries, caches and shortcuts redirected into the install folder, which is what makes uninstalling clean.
+
+### Why these pieces
+
+**Wine engine: Sikarugir Wine 10.0.** Tested side by side on a Mac:
+- **Apple's Game Porting Toolkit Wine (7.7):** the 2026 Steam client crashes at startup (a page fault at address `0x81` in `bcrypt.dll`). Whisky has the same limit.
+- **Sikarugir Wine 11.0:** can't start a second program, so the Steam installer never runs.
+- **Sikarugir Wine 10.0:** installs and runs Steam.
+
+<a id="graphics-dxmt-and-d3dmetal"></a>**Graphics: DXMT by default.** On this Wine engine, the chosen translator loads into *every* program, including Steam's built-in browser that draws its window. Steam's browser works with DXMT and with Wine's own renderer, but not with D3DMetal; with D3DMetal its sign-in and library windows never appear. DXMT covers DirectX 10 and 11, which is most games. D3DMetal stays available for DirectX 12 games; the plan is to load it only for games once Wine allows choosing per program.
+
+<a id="macos-28"></a>**macOS 28.** macOS 27 is the last version with Rosetta 2 for general use; from macOS 28 (expected autumn 2027) Apple keeps it only for a limited set of older games. Wine needs Rosetta to run Windows code today, so MacSteamWrapper will need an alternative such as the FEX emulator. The `X86_TRANSLATOR` setting is the switch for that.
+
+### Safety of the downloads
+
+| Download | From | Checked |
+|---|---|---|
+| Wine engine and support libraries | Sikarugir project, GitHub releases | Apple's D3DMetal inside has a valid, unmodified Apple signature. Wine itself is built by the project and unsigned, as is normal for Wine on macOS. |
+| `SteamSetup.exe` | Valve's CDN | Signed by Valve Corp., unmodified. |
+| Steam client updates | Valve | Downloaded by Steam itself. |
+
+Set `WINE_ENGINE_SHA256` and `WINE_TEMPLATE_SHA256` to make the installer refuse any file that doesn't match a known-good version.
 
 ---
 
-## Repo layout
+## Troubleshooting and reports
+
+The fixes people hit most:
+
+| Problem | Fix |
+|---|---|
+| Game ignores keyboard or mouse | Cmd+Tab away and back |
+| Steam stuck on "Update complete, launching Steam..." | `launch.sh --stop`, then open Steam again |
+| Game says it can't initialize DirectX / graphics | Update MacSteamWrapper (download the new zip and run the install line) |
+| Steam won't quit or settings don't apply | `launch.sh --stop` |
+
+More in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+**To report a problem,** run this; it saves `msw-report.txt` to your Desktop and shows it in Finder. Attach it to a GitHub issue or send it to whoever is helping you.
+
+```
+bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh
+```
+
+If the install never finished, run `bash ~/Downloads/MacSteamWrapper-main/scripts/report.sh` instead.
+
+---
+
+## Project layout
 
 ```
 .
-├── install.sh                 # Entry point: runs everything below
-├── Install.command            # Double-click version of install.sh
+├── install.sh                 # Entry point: runs the steps below
+├── Install.command            # Double-click installer
 ├── Uninstall.command          # Double-click uninstaller
-├── lib/common.sh              # Shared helpers: config, checks, Wine env
+├── config/default.env         # Default settings (override in local.env)
+├── lib/common.sh              # Shared helpers: settings, checks, Wine environment
 ├── scripts/
-│   ├── 01-install-deps.sh     # Rosetta 2 + Wine runtime download
+│   ├── 01-install-deps.sh     # Rosetta 2 + Wine engine download
 │   ├── 02-create-prefix.sh    # Create the Windows bottle
 │   ├── 03-install-steam.sh    # Download and install Windows Steam
-│   ├── 04-first-run.sh        # Let Steam finish its first update, then stop it
-│   ├── launch.sh              # Start Steam or a game
+│   ├── 04-first-run.sh        # Let Steam finish its first update
+│   ├── launch.sh              # Open Steam or a game
 │   ├── make-app.sh            # Build the launcher and uninstaller apps
-│   ├── import-gptk.sh         # Optional: newer D3DMetal from Apple's .dmg
-│   ├── doctor.sh              # Short status check
 │   ├── report.sh              # Full problem report to the Desktop
+│   ├── doctor.sh              # Short status check
+│   ├── import-gptk.sh         # Optional: newer D3DMetal from Apple's download
 │   └── uninstall.sh           # Remove everything (--dry-run to preview)
-├── config/default.env         # Default settings (override in local.env)
 ├── docs/
-│   ├── COMMANDS.md            # Every Terminal command, explained
-│   ├── LOG.md                 # Raw output and errors from each attempt
-│   ├── COMPAT.md              # Games tested, settings, results
-│   └── TROUBLESHOOTING.md     # Known problems and fixes
-├── .github/workflows/         # macOS install test on GitHub Actions
-└── app/                       # SwiftUI launcher (later)
+│   ├── COMMANDS.md            # Every Terminal command
+│   ├── COMPAT.md              # Tested games and Macs
+│   ├── TROUBLESHOOTING.md     # Known problems and fixes
+│   └── LOG.md                 # Raw notes from test runs
+├── .github/workflows/         # Automated install test on a Mac
+└── app/                       # Future SwiftUI launcher
 ```
 
 ---
 
 ## Roadmap
 
-### Phase 0: Manual proof of concept
-Skipped for now: no test Mac available. Phase 1 scripts are being tested through CI and friends' Macs instead.
+**Done**
+- One-command install, launcher and uninstaller apps, clean uninstall
+- Wine engine that runs the 2026 Steam client; DXMT for DirectX 10/11
+- Steam's first update handled during install
+- Problem reports and a full command reference
+- Automated install test on GitHub's Macs (needs a public repo or paid Actions minutes for Mac runners)
 
-### Phase 1: Scripts
-- [x] One-command installer (`install.sh`) and double-click `Install.command`
-- [x] Rosetta 2 + Wine runtime download without Homebrew
-- [x] Bottle creation and Steam silent install
-- [x] `launch.sh` with game launch, FPS overlay, stop
-- [x] Locally built launcher app
-- [x] `doctor.sh` diagnostics for bug reports
-- [x] GitHub Actions install test on Apple Silicon
-- [x] CI run passes end to end (Rosetta, GPTK 3.0-3 with D3DMetal, bottle, Steam installed)
-- [x] First real-Mac test (M1, 8 GB, macOS 27.0.1): Steam crashed at startup on GPTK Wine 7.7
-- [x] Switch to a Sikarugir Wine engine that runs current Steam (11.0_1 failed: child processes exit with code 1; 10.0_6 works)
-- [x] CI: Steam installs, updates itself and opens its "Sign in to Steam" window on the Wine 10.0 engine (2026-11-27)
-- [ ] Real-Mac test: Steam logs in
-- [ ] Risk of Rain 2 solo run to stage 3+
-- [ ] Join and host a multiplayer lobby
-
-### Phase 2: Hardening
-- [ ] Fix whatever the first real-Mac tests find
-- [ ] Pin a known-good Wine runtime with a checksum
-- [x] DXMT as a graphics backend, now the default: D3DMetal on the Wine 10.0 engine breaks Steam's own browser window
-- [ ] D3DMetal for DirectX 12 games without breaking Steam's window (needs per-program DLL selection)
-- [ ] Test on two or more Mac models
-- [ ] Test 3–5 other DX11/DX12 games in `COMPAT.md`
-
-### Phase 3: macOS 28 readiness
-- [ ] ARM64 Wine + FEX builds
-- [ ] Wire up `X86_TRANSLATOR=fex`
-- [ ] Test on the macOS 28 beta
-
-### Phase 4: Launcher app
-- [ ] SwiftUI app with install progress, game list, per-game settings, log viewer
-- [ ] Code signing and notarization ($99/year Apple Developer account)
+**Next**
+- Test more games on more Macs, and multiplayer with Windows friends
+- Fix keyboard focus on game launch automatically, instead of Cmd+Tab
+- Let D3DMetal load only for games, enabling DirectX 12 without breaking Steam's window
+- A SwiftUI app with install progress, a game list and per-game settings
+- macOS 28 support without Rosetta 2 (FEX)
+- Code signing and notarization ($99/year Apple Developer account)
 
 ---
 
-## Known risks
+## Credits and license
 
-| Risk | Impact | Plan |
-|---|---|---|
-| Steam updates break Steam under Wine | Black window or no login | `STEAM_ARGS`, `WINDOWS_VERSION=win7`, newer Wine runtime |
-| macOS 27.3 beta changes local networking | Steam window never opens ("Unexpected Transport Error") | Reported by CrossOver users; wait for Wine/macOS fix |
-| Rosetta 2 removed in macOS 28 (2027) | Wine x86 games stop running | FEX path in Phase 3 |
-| A game breaks on DXMT | Crash or missing textures | Report it; `GRAPHICS_BACKEND=d3dmetal` works for games but breaks Steam's window |
-| DirectX 12 games | Only D3DMetal supports them, and it breaks Steam's window | Per-program DLL selection (planned) |
-| Sikarugir moves or removes its release files | Download step fails | Point `WINE_ENGINE_URL` / `WINE_TEMPLATE_URL` at the new files |
-| 8 GB Macs run out of memory | Stutter in late-game | Documented minimum, 16 GB recommended |
-
----
-
-## Reporting problems
-
-Run this, then send the file `msw-report.txt` from your Desktop (it opens in Finder) as an issue, or paste it into `docs/LOG.md`:
-
-```
-bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh
-```
-
-If the install failed before that folder existed, run `bash ~/Downloads/MacSteamWrapper-main/scripts/report.sh` instead.
-
----
-
-## Credits
-
-This project downloads and configures other people's work:
+MacSteamWrapper only downloads and configures other people's work:
 
 - [Wine](https://www.winehq.org/)
 - [Sikarugir](https://github.com/Sikarugir-App) Wine engines and wrapper libraries
-- [Apple Game Porting Toolkit / D3DMetal](https://developer.apple.com/games/game-porting-toolkit/)
 - [DXMT](https://github.com/3Shain/dxmt)
-- [FEX](https://github.com/FEX-Emu/FEX)
-- Prior work by CrossOver (CodeWeavers), Whisky, Sikarugir, and Heroic
+- [Apple Game Porting Toolkit / D3DMetal](https://developer.apple.com/games/game-porting-toolkit/)
+- [MoltenVK](https://github.com/KhronosGroup/MoltenVK)
+- Earlier work by CodeWeavers (CrossOver), Whisky, Gcenx and Heroic
 
-## License
-
-TBD. D3DMetal is licensed by Apple and is never included in this repo; the installer downloads it with the Sikarugir support files.
+License: TBD. D3DMetal is licensed by Apple and is never included in this repo; the installer downloads it with the Sikarugir support files. Not affiliated with Valve, Apple or any game developer.

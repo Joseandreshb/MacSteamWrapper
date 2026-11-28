@@ -2,9 +2,20 @@
 
 All commands are also listed in [COMMANDS.md](COMMANDS.md). To send a problem report, run `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh` and share `msw-report.txt` from the Desktop.
 
+## A game ignores the keyboard or mouse
+
+Press Cmd+Tab to switch to another app, then Cmd+Tab back to the game. Clicking inside the game window first can help.
+
+Many games, especially Unity ones, show their window without asking for focus and then expect Windows to hand them the keyboard anyway. Wine's Mac driver doesn't, so the game never gets key presses until you switch away and back. Confirmed with Gamble With Your Friends on an M1.
+
+If that doesn't help:
+- Turn off the Steam overlay for the game: right-click it in Steam → Properties → General → untick *Enable the Steam Overlay while in-game*.
+- Use a plain keyboard layout such as "U.S." in System Settings → Keyboard → Input Sources, and quit key-remapping apps such as Karabiner.
+- If the mouse doesn't work at all in a recent Unity game, the game may use a Windows feature (`EnableMouseInPointer`) that Wine doesn't support yet. That needs a Wine fix; please report the game.
+
 ## Stuck on "Update complete, launching Steam..."
 
-Seen on an M1 on the first launch: Steam downloads and installs its 240 MB update, then the updater never hands off to the new client. The update is already installed, so stop Steam and open it again:
+Seen on an M1 on the first launch: Steam downloads and installs its 240 MB update, then the updater never hands off to the new client. The installer now does this first update itself (`04-first-run.sh`), so it should only happen on older installs or after a big Steam update. The update is already installed, so stop Steam and open it again:
 
 ```
 bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh --stop
@@ -28,10 +39,10 @@ Reported on the macOS 27.3 beta: macOS changed how local network ports are repor
 
 ## Game launches but has missing textures or a black screen
 
-- Run `doctor.sh` and check `D3DMetal: yes`. If it says NO, see the next section.
-- In the game's Steam **Properties → Launch Options**, try forcing DX11: `-force-d3d11` (Unity games such as Risk of Rain 2).
+- Run `doctor.sh` and check `DXMT: yes` (or `D3DMetal: yes` if you switched to it). If it says NO, see the next section.
+- If the game offers DirectX 12, force DirectX 11 in its Steam **Properties → Launch Options**: `-force-d3d11` for Unity games, `-dx11` for Unreal Engine games.
 
-## D3DMetal: NO
+## DXMT: NO or D3DMetal: NO
 
 The Wine runtime is incomplete. Run `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/01-install-deps.sh --force` to download it again.
 
@@ -60,4 +71,7 @@ macOS blocks double-clicking downloaded scripts. Use the Terminal line instead:
 
 ## Confirmed fixes
 
-_None yet._
+| Problem | Fix | Confirmed on |
+|---|---|---|
+| Game ignores the keyboard after launch | Cmd+Tab away and back | Gamble With Your Friends, M1, macOS 27.0.1 |
+| Steam stuck on "Update complete, launching Steam..." | `launch.sh --stop`, then open Steam again; now done by the installer | M1, macOS 27.0.1 |
