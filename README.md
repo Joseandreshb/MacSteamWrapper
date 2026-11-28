@@ -4,7 +4,9 @@ A free, one-command way to run the **Windows version of Steam** and **DirectX 11
 
 The first target game is **Risk of Rain 2**, including online multiplayer with Windows players.
 
-> **Status:** Phase 1 scripts written, **not yet tested on a real Mac**. Expect bugs. If you try it, run `doctor.sh` and send the output (see [Reporting problems](#reporting-problems)).
+> **Status:** Early testing. Steam installs and opens its sign-in window on GitHub's test Mac; first real-Mac testing (M1, macOS 27) is in progress. Expect bugs, and send a report if something breaks (see [Reporting problems](#reporting-problems)).
+>
+> **All Terminal commands:** [docs/COMMANDS.md](docs/COMMANDS.md)
 
 ---
 
@@ -23,7 +25,7 @@ You need an Apple Silicon Mac (M2–M5), macOS 27, and about 20 GB free.
 3. Enter your Mac password if asked (for installing Rosetta 2). The install downloads Wine and Steam and takes 10–30 minutes.
 4. Steam opens. Log in, install Risk of Rain 2, and press **Play**.
 
-After that, open Steam any time from **Applications → MacSteamWrapper**.
+After that, open Steam any time from **MacSteamWrapper** in the Applications folder inside your home folder (run `open ~/Applications` to find it, then drag it to the Dock).
 
 ### Removing it
 
@@ -51,14 +53,24 @@ Wine normally also writes menu entries, desktop shortcuts and caches into hidden
 ### Good to know
 
 - **Games live inside the install folder** (`~/Library/Application Support/MacSteamWrapper`). Uninstalling deletes them.
-- **The first Steam launch updates itself** and can sit on a blank window for a few minutes.
+- **The first Steam launch updates itself** and can sit on a blank window for a few minutes. If it stays on "Update complete, launching Steam..." for more than 5 minutes, stop Steam and open it again (see [When Steam gets stuck](docs/COMMANDS.md#when-steam-gets-stuck)).
 - **Invite friends through the Steam friends list.** The in-game Steam overlay often doesn't work.
 - **Games with kernel anti-cheat won't run** (many competitive shooters). Risk of Rain 2 doesn't use it.
 
 ### Commands
 
+The most common ones are below. **Every command, with explanations, is in [docs/COMMANDS.md](docs/COMMANDS.md).**
+
 | What | Command |
 |---|---|
+| Install or update | `bash ~/Downloads/MacSteamWrapper-main/install.sh` |
+| Open Steam | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh` |
+| Open Steam and start Risk of Rain 2 | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh --game 632360` |
+| Force-quit Steam | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh --stop` |
+| Save a problem report to the Desktop | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh` |
+| Uninstall everything | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/uninstall.sh` |
+
+---|---|
 | Open Steam | open the **MacSteamWrapper** app, or `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh` |
 | Start Risk of Rain 2 directly | `launch.sh --game 632360` |
 | Show FPS overlay | `launch.sh --fps` |
@@ -177,10 +189,12 @@ SHOW_FPS="1"
 │   ├── launch.sh              # Start Steam or a game
 │   ├── make-app.sh            # Build the launcher and uninstaller apps
 │   ├── import-gptk.sh         # Optional: newer D3DMetal from Apple's .dmg
-│   ├── doctor.sh              # Diagnostics report
+│   ├── doctor.sh              # Short status check
+│   ├── report.sh              # Full problem report to the Desktop
 │   └── uninstall.sh           # Remove everything (--dry-run to preview)
 ├── config/default.env         # Default settings (override in local.env)
 ├── docs/
+│   ├── COMMANDS.md            # Every Terminal command, explained
 │   ├── LOG.md                 # Raw output and errors from each attempt
 │   ├── COMPAT.md              # Games tested, settings, results
 │   └── TROUBLESHOOTING.md     # Known problems and fixes
@@ -244,13 +258,13 @@ Skipped for now: no test Mac available. Phase 1 scripts are being tested through
 
 ## Reporting problems
 
-Run this and paste the whole output into an issue or `docs/LOG.md`:
+Run this, then send the file `msw-report.txt` from your Desktop (it opens in Finder) as an issue, or paste it into `docs/LOG.md`:
 
 ```
-bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/doctor.sh
+bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh
 ```
 
-If install failed before that folder existed, run `bash ~/Downloads/MacSteamWrapper-main/scripts/doctor.sh` instead.
+If the install failed before that folder existed, run `bash ~/Downloads/MacSteamWrapper-main/scripts/report.sh` instead.
 
 ---
 

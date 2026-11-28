@@ -1,5 +1,16 @@
 # Troubleshooting
 
+All commands are also listed in [COMMANDS.md](COMMANDS.md). To send a problem report, run `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh` and share `msw-report.txt` from the Desktop.
+
+## Stuck on "Update complete, launching Steam..."
+
+Seen on an M1 on the first launch: Steam downloads and installs its 240 MB update, then the updater never hands off to the new client. The update is already installed, so stop Steam and open it again:
+
+```
+bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh --stop
+bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/launch.sh
+```
+
 Fixes collected from other Wine-on-Mac projects. None are confirmed for MacSteamWrapper yet; move an item to "Confirmed" once it's worked on a real Mac.
 
 Settings go in `config/local.env` inside `~/Library/Application Support/MacSteamWrapper/bin/` (create the file if it doesn't exist). Then run `launch.sh --stop` and open Steam again.
