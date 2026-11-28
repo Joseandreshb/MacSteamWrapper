@@ -159,15 +159,20 @@ wine_env() {
   export GST_PLUGIN_PATH="$FW_DIR/GStreamer.framework/Versions/1.0/lib/gstreamer-1.0"
   # Lets Rosetta report AVX support, which some newer games require.
   export ROSETTA_ADVERTISE_AVX=1
-  # Graphics backend. The engine has a built-in list of launcher helpers
-  # (steamwebhelper.exe, Steam's overlay, Epic, EA...) that it keeps on
-  # Wine's own renderer; everything else gets the backend chosen here.
-  unset WINEDLLPATH_D3DMETAL WINEDLLPATH_DXMT CX_APPLEGPTK_LIBD3DSHARED_PATH
+  # Graphics backend: put the chosen renderer's DLLs (d3d11, dxgi, d3d12...)
+  # ahead of Wine's own. Sikarugir engines read different variables:
+  #   10.0 engines: WINEDLLPATH_PREPEND (applies to every program)
+  #   11.0 engines: WINEDLLPATH_D3DMETAL / WINEDLLPATH_DXMT (games only;
+  #                 Steam's browser helper keeps Wine's renderer)
+  # Set both so either engine picks it up.
+  unset WINEDLLPATH_PREPEND WINEDLLPATH_D3DMETAL WINEDLLPATH_DXMT CX_APPLEGPTK_LIBD3DSHARED_PATH
   case "$GRAPHICS_BACKEND" in
     d3dmetal)
+      export WINEDLLPATH_PREPEND="$RENDERER_DIR/d3dmetal/wine"
       export WINEDLLPATH_D3DMETAL="$RENDERER_DIR/d3dmetal/wine"
       export CX_APPLEGPTK_LIBD3DSHARED_PATH="$RENDERER_DIR/d3dmetal/external/libd3dshared.dylib" ;;
     dxmt)
+      export WINEDLLPATH_PREPEND="$RENDERER_DIR/dxmt/wine"
       export WINEDLLPATH_DXMT="$RENDERER_DIR/dxmt/wine" ;;
   esac
   # shellcheck disable=SC2153  # WINE_DEBUG comes from config/default.env

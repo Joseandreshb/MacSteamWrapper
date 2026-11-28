@@ -35,6 +35,10 @@ Reported on the macOS 27.3 beta: macOS changed how local network ports are repor
 
 The Wine runtime is incomplete. Run `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/01-install-deps.sh --force` to download it again.
 
+## "Failed to initialize player ... InitializeEngineGraphics failed"
+
+A Unity game (Risk of Rain 2 is one) couldn't create DirectX 11 graphics, because D3DMetal wasn't loaded. Installs from before November 27, 2026 at 6 PM had this bug with the Wine 10.0 engine. Download the latest zip and run the install line again; it only updates the scripts, so it takes about a minute and keeps Steam and your games.
+
 ## A game crashes or looks wrong with D3DMetal
 
 Try DXMT instead (DirectX 10/11 games only): add `GRAPHICS_BACKEND="dxmt"` to `config/local.env`, then `launch.sh --stop` and open Steam again.
