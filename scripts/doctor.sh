@@ -36,13 +36,13 @@ echo "Steam args:  $STEAM_ARGS"
 if [ -f "$LOG_DIR/latest.log" ]; then
   echo
   echo "--- last 40 lines of $(readlink "$LOG_DIR/latest.log" 2>/dev/null || echo latest.log) ---"
-  tail -n 40 "$LOG_DIR/latest.log"
+  grep -v -E '^[[:space:]]+VK_|^\[mvk-info\]' "$LOG_DIR/latest.log" | tail -n 40
 fi
 for f in "$LOG_DIR/prefix.log" "$(find "$LOG_DIR" -name 'steam-install-*.log' 2>/dev/null | sort | tail -n 1)"; do
   if [ -n "$f" ] && [ -s "$f" ]; then
     echo
-    echo "--- last 120 lines of $(basename "$f") ---"
-    tail -n 120 "$f"
+    echo "--- last 60 lines of $(basename "$f") (Vulkan feature lists removed) ---"
+    grep -v -E '^[[:space:]]+VK_|^\[mvk-info\]|^[[:space:]]+(model|type|vendorID|deviceID|pipelineCacheUUID|GPU memory|Metal Shading|supports the|GPU Family|Read-Write)' "$f" | tail -n 60
   fi
 done
 # shellcheck disable=SC2012  # ls -t sorts by time; names are Wine process names
