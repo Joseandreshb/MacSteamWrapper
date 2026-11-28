@@ -31,8 +31,10 @@ jobs:
           printf 'GRAPHICS_BACKEND="%s"\nSTEAM_ARGS="%s"\n' "${{ matrix.backend }}" "${{ matrix.args }}" > "$C"
           BIN="$HOME/Library/Application Support/MacSteamWrapper/bin/scripts"
           L="$HOME/Library/Application Support/MacSteamWrapper/prefix/drive_c/Program Files (x86)/Steam/logs"
+          echo "first-run marker: $(ls "$HOME/Library/Application Support/MacSteamWrapper/prefix/.msw-steam-updated" 2>&1)"
           bash "$BIN/launch.sh" --background
-          sleep 200
+          for i in $(seq 1 36); do sleep 5; grep -q 'DesktopLoginWindow' "$L/webhelper.txt" 2>/dev/null && break; done
+          sleep 20
           echo "=== ${{ matrix.name }}"
           echo "webhelper processes: $(ps -axo command | grep -c '[s]teamwebhelper')"
           grep -q 'DesktopLoginWindow' "$L/webhelper.txt" && echo "RESULT: sign-in window created" || echo "RESULT: NO sign-in window"
