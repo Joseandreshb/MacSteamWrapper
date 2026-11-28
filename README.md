@@ -239,6 +239,7 @@ If the install never finished, run `bash ~/Downloads/MacSteamWrapper-main/script
 │   ├── 03-install-steam.sh    # Download and install Windows Steam
 │   ├── 04-first-run.sh        # Let Steam finish its first update
 │   ├── launch.sh              # Open Steam or a game
+│   ├── game-watch.sh          # Notices games starting and stopping (base for per-game fixes)
 │   ├── make-app.sh            # Build the launcher and uninstaller apps
 │   ├── report.sh              # Full problem report to the Desktop
 │   ├── doctor.sh              # Short status check
@@ -266,7 +267,7 @@ If the install never finished, run `bash ~/Downloads/MacSteamWrapper-main/script
 
 **Next**
 - Test more games on more Macs, and multiplayer with Windows friends
-- Fix keyboard focus on game launch automatically, instead of Cmd+Tab
+- Fix keyboard focus on game launch automatically, instead of Cmd+Tab (game detection is in place: `game-watch.sh`)
 - Let D3DMetal load only for games, enabling DirectX 12 without breaking Steam's window
 - A SwiftUI app with install progress, a game list and per-game settings
 - macOS 28 support without Rosetta 2 (FEX)

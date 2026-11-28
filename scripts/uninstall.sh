@@ -92,6 +92,8 @@ fi
 # ---------- remove ----------
 
 step "Removing"
+# Stop the game watcher first, if one is running.
+[ -f "$MSW_ROOT/scripts/game-watch.sh" ] && bash "$MSW_ROOT/scripts/game-watch.sh" --stop 2>/dev/null || true
 # Any wineserver in the runtime (current or older layouts).
 ws="$(find "$RUNTIME_DIR" -name wineserver -type f -perm -u+x -print -quit 2>/dev/null || true)"
 if [ -n "$ws" ]; then

@@ -33,6 +33,7 @@ done
 
 case "$ACTION" in
   stop)
+    bash "$MSW_ROOT/scripts/game-watch.sh" --stop 2>/dev/null || true
     run_wineserver -k 2>/dev/null || true
     ok "Stopped everything in the bottle"
     exit 0 ;;
@@ -62,6 +63,10 @@ find "$LOG_DIR" -name 'launch-*.log' -type f | sort -r | tail -n +11 | while rea
 
 step "Starting Steam"
 info "Log: $log"
+# Background watcher that notices games starting and stopping (see
+# game-watch.sh). It exits by itself once Steam quits, and only one runs.
+( trap '' HUP; exec bash "$MSW_ROOT/scripts/game-watch.sh" ) >/dev/null 2>&1 </dev/null &
+disown
 if [ "$BACKGROUND" -eq 1 ]; then
   wine_env
   # Not nohup: macOS would strip the DYLD_* variables Wine needs.

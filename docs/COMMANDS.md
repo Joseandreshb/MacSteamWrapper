@@ -71,6 +71,8 @@ More fixes: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 | Save a full report to the Desktop and show it in Finder | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh` |
 | Print the report in Terminal instead | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/report.sh --print` |
 | Short status check only (what's installed, settings, recent errors) | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/doctor.sh` |
+| List the games MacSteamWrapper sees running right now | `bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/game-watch.sh --list` |
+| Show when games started and quit | `tail -n 30 ~/Library/Application\ Support/MacSteamWrapper/logs/game-watch.log` |
 
 The report file is `msw-report.txt` on the Desktop. If the install failed before finishing, those paths don't exist yet; use the copy in the download instead:
 ```

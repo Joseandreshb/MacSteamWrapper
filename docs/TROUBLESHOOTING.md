@@ -13,6 +13,16 @@ If that doesn't help:
 - Use a plain keyboard layout such as "U.S." in System Settings → Keyboard → Input Sources, and quit key-remapping apps such as Karabiner.
 - If the mouse doesn't work at all in a recent Unity game, the game may use a Windows feature (`EnableMouseInPointer`) that Wine doesn't support yet. That needs a Wine fix; please report the game.
 
+## Checking whether a game was detected
+
+While Steam runs, a small background helper (`game-watch.sh`) notes every game that starts and quits in `logs/game-watch.log`. It skips Steam's own installers (Visual C++, DirectX, .NET and other redistributables in `_CommonRedist`), crash reporters, anti-cheat setup and Steam's helpers, and only one copy ever runs. To see what it sees right now:
+
+```
+bash ~/Library/Application\ Support/MacSteamWrapper/bin/scripts/game-watch.sh --list
+```
+
+If a game is missing from the list or a helper shows up as a game, send a report (`report.sh`); its game-watch section shows both.
+
 ## Stuck on "Update complete, launching Steam..."
 
 Seen on an M1 on the first launch: Steam downloads and installs its 240 MB update, then the updater never hands off to the new client. The installer now does this first update itself (`04-first-run.sh`), so it should only happen on older installs or after a big Steam update. The update is already installed, so stop Steam and open it again:
